@@ -7,6 +7,7 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
+import { elegidaEn, elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import type { Page } from '@playwright/test';
@@ -175,8 +176,11 @@ test.describe('PRU-E2E-META pantalla de metas', () => {
     await abrir(page, '/metas');
     await expect(page.getByText('Todavía no tenés metas')).toBeVisible();
     await page.getByRole('link', { name: 'Crear una meta' }).click();
-    await expect(page).toHaveURL(/\/metas\/nueva\?categoria=[0-9a-f-]+$/);
-    await expect(page.getByRole('heading', { name: 'Meta para Viaje', level: 1 })).toBeVisible();
+    // [CH-307] CH-289: «Crear una meta» va a `/metas/nueva` sin `?categoria=`; la categoría se elige entre las que no tienen meta
+    await expect(page).toHaveURL(/\/metas\/nueva$/);
+    await expect(page.getByRole('heading', { name: 'Nueva meta', level: 1 })).toBeVisible();
+    await elegirOpcion(page, 'Categoría', 'Viaje');
+    await expect(elegidaEn(page, 'Categoría')).toHaveText('Viaje');
   });
 
   test('PRU-E2E-META-130 [CA-17.1] sin metas, la lista de categorías sin meta enlaza a crear la meta de cada una y todo control mide al menos 44 px', async ({

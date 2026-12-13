@@ -6,6 +6,7 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
+import { categoriaDetalle } from '../../../src/textos/categoria-detalle.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import type { Locator, Page } from '@playwright/test';
@@ -335,7 +336,8 @@ test.describe('PRU-E2E-PRES detalle de categoría', () => {
     await expect(cifras).toHaveCount(6);
     await expect(cifras.last()).toContainText('Sobregiro');
     await esperarMonto(montos(cifras.last()), 2630);
-    const insignia = consumos(page).nth(4).locator('[data-insignia-fecha]');
+    // [CH-307] CH-293: los consumos van del más nuevo al más viejo; el del 11 de octubre es el segundo (como en PRU-E2E-PRES-112)
+    const insignia = consumos(page).nth(1).locator('[data-insignia-fecha]');
     await expect(insignia).toHaveText('oct11');
     // C-52 §5: con sobregiro, el principal es «Cubrir {total}»
     const acciones = page.getByRole('navigation', { name: 'Acciones de la categoría' });
@@ -348,6 +350,10 @@ test.describe('PRU-E2E-PRES detalle de categoría', () => {
     await sembrarOps(SIN_GASTOS, '2027-02-10');
     await abrirDetalle(page, 'Super');
     await expect(page.getByText('Sin gastos en este período')).toBeVisible();
+    // [CH-307] C-52 §2 (CH-294): bajo 1180 px de contenedor el historial es la segunda vista de «¿En qué se fue?»
+    const ver = page.getByRole('radiogroup', { name: categoriaDetalle.enQueSeFue.ver });
+    if (await ver.isVisible())
+      await ver.getByRole('radio', { name: categoriaDetalle.historial.generico }).click();
     await expect(page.locator('[data-historial="vacio"]')).toBeVisible();
   });
 

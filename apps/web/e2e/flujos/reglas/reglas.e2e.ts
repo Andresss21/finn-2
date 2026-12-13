@@ -6,8 +6,9 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
 import { anuncio } from '../../ayudas/etiqueta.ts';
-import { elegirEnFila } from '../../ayudas/seleccion-nativa.ts';
+import { elegidaEn, elegirEnFila } from '../../ayudas/seleccion-nativa.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
+import { base } from '../../../src/textos/base.ts';
 import { cuentas } from '../../../src/textos/cuentas.ts';
 import { registrarGasto as g } from '../../../src/textos/registrar-gasto.ts';
 import { reglas as r } from '../../../src/textos/reglas.ts';
@@ -180,11 +181,9 @@ test.describe('PRU-E2E-BAND reglas de comercio', () => {
     await abrir(page, '/registrar/gasto');
     await esperarHidratacion(page);
     await page.getByLabel(g.comercio).fill('Mercado Central');
-    await expect(page.getByTestId('sugerencia')).toContainText(g.sugerencia('Supermercado'));
-    await page.getByRole('button', { name: g.usarSugerencia }).click();
-    await expect(
-      page.getByLabel(g.categoriaDeParte('1'), { exact: true }).locator('option:checked'),
-    ).toHaveText('Supermercado');
+    // [CH-307] C-49 §1 (CH-277): la sugerencia dice «Suele ir a …» y llena sola la categoría de «Una», sin botón
+    await expect(page.getByTestId('sugerencia')).toHaveText(base.sueleIrA('Supermercado'));
+    await expect(elegidaEn(page, g.categoria)).toHaveText('Supermercado');
   });
 
   test('PRU-E2E-BAND-175 [CA-34.10] RUTA-/reglas/nueva con la regla "SELECTOS → Supermercado" creada, el SMS de SUPER SELECTOS ESCALON aparece en la Bandeja con Supermercado propuesto por regla', async ({
