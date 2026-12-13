@@ -14,13 +14,13 @@ import {
 import type { ErrorFinn, ResultadoAccion } from '@finn/aplicacion/errores';
 import type { SalidaProbar } from '@finn/aplicacion/operaciones/formatos';
 import { useCallback, useState, type SyntheticEvent } from 'react';
-import * as z from 'zod';
 import { AvisoEnLinea } from '../../componentes/base/aviso';
 import { Boton } from '../../componentes/base/boton';
 import { Campo, EntradaTexto, GrupoCampos, MensajeError } from '../../componentes/base/campo';
 import { Casilla, Interruptor } from '../../componentes/base/controles-fila';
 import { SeleccionNativa } from '../../componentes/base/seleccion-nativa';
 import { CerrarFlujoAlMontar, PaginaFlujoDeRuta } from '../../componentes/navegacion/flujo-de-ruta';
+import { textosObligatorios } from '../../formularios/contrato-v3';
 import { useGuardarV3 } from '../../formularios/guardar-v3';
 import { useBorrador } from '../../formularios/use-borrador';
 import { useOperacion, type AccionEscritura } from '../../formularios/use-operacion';
@@ -33,11 +33,14 @@ const REINTENTABLES = ['OCUPADO', 'INCIERTO', 'INTERNO'];
 const FORMATOS_FECHA = ['AAAA/MM/DD', 'AAAAMMDD', 'AAAA-MM-DD', 'DD/MM/AAAA'] as const;
 const opciones = (o: Readonly<Record<string, string>>) =>
   Object.entries(o).map(([valor, etiqueta]) => ({ valor, etiqueta }));
-/** Lo obligatorio escrito; la política del patrón (grupos, banderas, lentitud) la aplica el servidor. */
-const CONTRATO = z.object({
-  institucionId: z.string().min(1, t.completar),
-  nombre: z.string().trim().min(1, t.completar),
-  patron: z.string().trim().min(1, t.completar),
+/**
+ * Lo obligatorio escrito; la política del patrón (grupos, banderas, lentitud) la aplica el servidor. [CH-306] Sin Zod, que solo
+ * cargan las rutas con React Hook Form (formularios/contrato-v3.ts).
+ */
+const CONTRATO = textosObligatorios({
+  institucionId: { mensaje: t.completar, recortar: false },
+  nombre: { mensaje: t.completar, recortar: true },
+  patron: { mensaje: t.completar, recortar: true },
 });
 
 export interface FormatoGuardado {
@@ -123,7 +126,10 @@ export function FormularioFormato({
   const revision = intentos > 0 ? CONTRATO.safeParse(valores) : undefined;
   const campos: Readonly<Record<string, string>> = {
     ...Object.fromEntries(
-      (revision?.error?.issues ?? []).map((i) => [String(i.path[0]), i.message]),
+      (revision === undefined || revision.success ? [] : revision.error.issues).map((i) => [
+        String(i.path[0]),
+        i.message,
+      ]),
     ),
     ...fallo?.campos,
   };
