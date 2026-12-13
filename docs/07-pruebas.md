@@ -790,6 +790,7 @@ export default {
 - `tools/pruebas/volumen/generar.ts --nivel base|alto --anios 10 --semilla N` produce, de forma determinista, el volumen de 02 §2.2: unas 70.000 filas (base) o 200.000 (alto) a los 10 años.
 - Usa 2 tarjetas, unas 40 categorías y frecuencias de uso realistas.
 - **Carga:** en `INSERT … SELECT` por período, una transacción por período con el protocolo (bloqueo, `finn.hoy` = fin del período). Así pasan los triggers igual que en la app.
+- **[CH-302]** Después de cargar y antes de medir, `VACUUM (ANALYZE)` de la base de la prueba: deja las estadísticas y el mapa de visibilidad como los deja el autovacuum en la base real, para que PRU-REN-MOTOR-001 no mida además la primera lectura de filas recién escritas.
 - Lo usan:
   - `REN` en el nocturno: `calcular` ≤ 150 ms y carga ≤ 500 ms (04 §5.6);
   - `RES`: respaldo y restauración con volumen;
@@ -2004,3 +2005,4 @@ Aprobadas en fases posteriores. Cada línea indica qué cambia y dónde está el
 - **CH-231** (Fase 8, decidido por el orquestador a pedido del usuario; lo aprueba el usuario con su "mergeá", `08-tareas.md` §7). La E2E de CI corre en 4 fragmentos con su propia pila y el job `e2e` une los informes y sigue siendo el check de `cierre`, `desplegar` y `pr:mergear`; `ci:local` tiene un modo corto para los diffs solo de interfaz (6.1). Ninguna prueba, reintento, límite ni presupuesto cambia. Marca **[CH-231]**.
 - **CH-243** (Fase 8, corrección posterior a TA-007, decidido por el orquestador; lo aprueba el usuario con su "mergeá", `08-tareas.md` §7). Los criterios del diseño de la entrega 4 (`CA-E2-n` a `CA-E6-n`, `CA-ET4-n`, `CA-C-n`) son referencias válidas de M7, con su existencia en `PROMPT-DESARROLLO.md` §7 (2.1, 13.1). Marca **[CH-243]**.
 - **CH-266** (Fase 8, corrección posterior a TA-597, decidido por el usuario, «recorte A»; lo aprueba el usuario con su "mergeá", `08-tareas.md` §7). CI corta: `ci.yml` queda en `rapido` (con `integracion` solo si `afecta_db`) y `desplegar` con `rapido` en verde; la E2E, `CMP`, el inventario, la matriz con resultados (M15) y `cierre` corren en el nocturno y no bloquean (6.1, 6.2, 6.3, 6.5 M1 y M2, 13.3 M15, 13.4 paso 4, 13.5). Marca **[CH-266]**.
+- **CH-302** (corrección posterior de TA-597, plan aceptado por el dueño, 13 de diciembre de 2026; detalle en `08-tareas.md`, tabla de CH). La prueba de volumen hace `VACUUM (ANALYZE)` después de sembrar y antes de medir (12.7). Los presupuestos de 6.6 no cambian. Marca **[CH-302]**.

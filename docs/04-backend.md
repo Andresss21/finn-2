@@ -1018,22 +1018,23 @@ V-01 a V-12 (0.7). En particular:
 
 ### 5.2 Carga de hechos (BE-21)
 
-`cargarHechos(tx)` lee las 18 tablas [M] de 03 §5.5. Para cada tabla ejecuta **una** consulta `$queryRaw` que devuelve todas sus filas como un único arreglo JSON de arreglos, con las columnas en un orden fijo:
+`cargarHechos(tx)` lee las 18 tablas [M] de 03 §5.5. ~~Para cada tabla ejecuta **una** consulta `$queryRaw` que devuelve todas sus filas como un único arreglo JSON de arreglos, con las columnas en un orden fijo.~~ **[CH-302]** Cada tabla sale **por columnas**: un arreglo JSON con un arreglo por columna (`json_agg` de cada una, en un orden fijo; las columnas de una misma consulta recorren las filas en el mismo orden, y sin filas cada una es `null`). Las tablas se juntan con `json_build_object` en **4 consultas** `$queryRaw`: las 15 tablas chicas en la primera y `transacciones`, `lineas` y `efectos` en una cada una, en tubería (la consulta siguiente sale antes de convertir la anterior en Node, misma transacción e instantánea de 5.1):
 
 ```sql
--- Ejemplo: transacciones (todas las columnas que usa el motor, sin "revision")
-SELECT coalesce(json_agg(json_build_array(
-         id, tipo, fecha, hora_ms, clave_ms, secuencia::text, origen, estado_bancario,
-         conciliacion_id, comercio, total, linea_cobrada_id)), '[]')::text AS filas
-FROM (SELECT t.*,
-             to_char(hora_registro AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS hora_ms,
-             to_char(clave_orden   AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS clave_ms
-      FROM finn.transacciones t) x;
+-- Ejemplo: el grupo de transacciones (todas las columnas que usa el motor, con "revision")
+SELECT json_build_object('transacciones', (SELECT json_build_array(
+         json_agg(id), json_agg(tipo), json_agg(fecha),
+         json_agg(floor(extract(epoch FROM hora_registro) * 1000)::bigint),
+         json_agg(floor(extract(epoch FROM clave_orden) * 1000)::bigint),
+         json_agg(secuencia::text), json_agg(origen), …, json_agg(revision::text))
+       FROM finn.transacciones))::text AS hechos;
 ```
 
-- `@finn/db/hechos/cargar.ts` define, por tabla, la lista de columnas y la función que convierte cada arreglo en una fila del dominio. Las 18 consultas viven en ese único archivo; una prueba compara sus columnas con las de `schema.prisma` para detectar columnas olvidadas.
-- **Fechas** (`date`): `json_build_array` las serializa como `"AAAA-MM-DD"`, que es exactamente `FechaLocal`. No pasan por `Date` (§13).
-- **Instantes** (`timestamptz`): se convierten a texto ISO UTC con milisegundos (13.1).
+Hasta CH-302 la consulta era una por tabla, con un arreglo por fila (`coalesce(json_agg(json_build_array(…)), '[]')`) y los instantes con `to_char(… AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`. El resultado de `cargarHechos` no cambia: una prueba de integración compara las dos cargas fila por fila (PRU-INT-MOTOR-102).
+
+- `@finn/db/hechos/cargar.ts` define, por tabla, la lista de columnas y la función que convierte ~~cada arreglo~~ **[CH-302]** los arreglos de columnas en filas del dominio. Las ~~18~~ **[CH-302]** consultas viven en ese único archivo; una prueba compara sus columnas con las de `schema.prisma` para detectar columnas olvidadas. **[CH-302]** `consultaDe(tabla)` sigue dando la consulta de una tabla sola, por columnas, para la prueba de humo H-09 (17).
+- **Fechas** (`date`): `json_build_array` **[CH-302]** y `json_agg` las serializan como `"AAAA-MM-DD"`, que es exactamente `FechaLocal`. No pasan por `Date` (§13).
+- **Instantes** (`timestamptz`): ~~se convierten a texto ISO UTC con milisegundos (13.1)~~ **[CH-302]** salen como milisegundos enteros desde la época (`extract(epoch …)` es `numeric` exacto desde PostgreSQL 14, H-01; `floor` trunca igual que `to_char(… 'MS')`) y `@finn/db/mapeo/fechas.ts` los pasa al mismo texto ISO UTC con milisegundos (13.1), armando el texto de cada día una vez por carga. Así el servidor no arma un texto por celda.
 - **Montos** (`integer`): números JSON; el mapeo crea `Centavos` con verificación de entero seguro.
 - **`bigint`** (`secuencia`): como texto, convertido a `bigint` en el mapeo.
 - **`numeric`** (`transacciones.monto_original`): **no se carga**; es informativo y nunca entra al motor (03 §3.12).
@@ -1049,7 +1050,9 @@ FROM (SELECT t.*,
 | `$queryRaw` con `json_agg` de arreglos | **270–336 ms** | Un solo valor de texto por tabla; 12,2 MB |
 | `pg` directo (referencia, sin Prisma) | 372–420 ms | — |
 
-**Alternativas descartadas.** `findMany` (el más lento, y a los 10 años supera el presupuesto, 5.6); una sola consulta para las 18 tablas (no mejora el tiempo de forma medible y dificulta medir por tabla); `$queryRawTyped` de Prisma (exige generar los tipos contra una base al compilar, lo que agrega un paso a la CI sin ganancia).
+**[CH-302] Por qué por columnas.** Con el volumen alto a 10 años, el nocturno midió la carga por filas en 534,6 a 586,9 ms contra 500 (5.6), y la base era el 60 % del tiempo local (TA-554). En PostgreSQL 17 con 50.000 transacciones, la consulta por columnas con los instantes en milisegundos tardó 56 a 64 ms en el servidor contra 88 a 106 de la consulta por filas con `to_char` (−40 %), con un JSON 13 % más chico. Juntar las tablas chicas quita 14 viajes a la base; las tres grandes quedan en su propia consulta para que la tubería siga solapando la conversión en Node con el JSON de la siguiente. Ningún presupuesto cambia.
+
+**Alternativas descartadas.** `findMany` (el más lento, y a los 10 años supera el presupuesto, 5.6); una sola consulta para las 18 tablas (no mejora el tiempo de forma medible y dificulta medir por tabla; **[CH-302]** además pierde la tubería: Node no convierte nada hasta que la base termina todo el JSON); `$queryRawTyped` de Prisma (exige generar los tipos contra una base al compilar, lo que agrega un paso a la CI sin ganancia).
 
 ### 5.3 Memoria por instancia (BE-22)
 
@@ -4496,3 +4499,4 @@ Aprobadas en fases posteriores. Cada línea indica qué cambia y dónde está el
 - **CH-276** (corrección posterior de TA-597, decidido por el usuario, 14 de noviembre de 2026; detalle en `08-tareas.md`, tabla de CH). **13.3 (CP-6):** la excepción de PF-3 se amplía a proponer montos visibles en Registrar gasto; el servidor no cambia. Marcado en línea con [CH-276].
 - **CH-298** (corrección posterior de TA-597, decidido por el orquestador con delegación del dueño, 22 de noviembre de 2026; detalle en `08-tareas.md`, tabla de CH). **6.12.5, 11.3:** `notificaciones()` y `notificacionesNoLeidas` dejan fuera los motivos `sms_*`; el registro y el push no cambian. Marcado en línea con [CH-298].
 - **CH-299** (corrección posterior de TA-597, decidido por el orquestador con delegación del dueño, 22 de noviembre de 2026; detalle en `08-tareas.md`, tabla de CH). **BE-38:** el resumen de AV-01 «después» es legible («Listo para asignar bajó $30.00 · Salidas bajó $20.00»), sin líneas en cero, y con «No cambió nada en el período actual.» si todo es cero. Marcado en línea con [CH-299].
+- **CH-302** (corrección posterior de TA-597, plan aceptado por el dueño, 13 de diciembre de 2026; detalle en `08-tareas.md`, tabla de CH). **5.2:** la carga de hechos sale por columnas, con los instantes en milisegundos que `@finn/db` pasa al mismo ISO UTC, y en 4 consultas con `json_build_object` en lugar de 18; el resultado de `cargarHechos` y los presupuestos de 5.6 no cambian. Marcado en línea con [CH-302].
