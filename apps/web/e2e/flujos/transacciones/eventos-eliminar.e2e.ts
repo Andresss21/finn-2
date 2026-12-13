@@ -258,11 +258,13 @@ test.describe('PRU-E2E-TX eventos de una compra', () => {
     await preparar(CAFES, '2027-03-05');
     await devolver(page, '3', ['$4.50']);
 
-    await abrir(page, '/actividad');
+    // [CH-305] El filtro de categoría es una fila v3 sin `<option>` (C-45): el id sale de la fila de Cafés en Presupuesto
+    await abrir(page, '/presupuesto');
     const cafes = await page
-      .getByLabel('Categoría')
-      .locator('option', { hasText: 'Cafés' })
-      .getAttribute('value');
+      .locator('[data-fila-categoria]')
+      .filter({ has: page.getByText('Cafés', { exact: true }) })
+      .first()
+      .getAttribute('data-fila-categoria');
     expect(cafes).not.toBeNull();
     await abrir(
       page,

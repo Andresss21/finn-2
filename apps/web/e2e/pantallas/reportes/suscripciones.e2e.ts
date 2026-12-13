@@ -5,9 +5,11 @@
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
+import { elegidaEn } from '../../ayudas/seleccion-nativa.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import { inicio as ti } from '../../../src/textos/inicio.ts';
+import { programadas as tp } from '../../../src/textos/programadas.ts';
 import { reportes as t } from '../../../src/textos/reportes.ts';
 import type { Page } from '@playwright/test';
 
@@ -152,8 +154,9 @@ test.describe('PRU-E2E-REP suscripciones detectadas', () => {
     await expect(fila(page, 'NETFLIX')).toContainText('$15.49');
     await fila(page, 'NETFLIX').getByRole('link').click();
     await esperarContenido(page);
-    await expect(page.getByLabel('Frecuencia')).toHaveValue('mensual');
-    await expect(page.getByLabel('Cuenta', { exact: true })).toHaveValue(/.+/);
+    // [CH-305] Frecuencia y Cuenta son selecciones v3 (C-45): se lee la opción elegida, la de la última compra (T)
+    await expect(elegidaEn(page, tp.frecuencia)).toHaveText(tp.frecuencias.mensual);
+    await expect(elegidaEn(page, 'Cuenta')).toHaveText('T');
     await expect(
       page.getByRole('switch', { name: 'Registrar sola en su fecha' }),
     ).not.toBeChecked();

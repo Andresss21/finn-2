@@ -4,6 +4,7 @@
 import type { Page } from '@playwright/test';
 import { entrarAal2 } from '../ayudas/sesion.ts';
 import { esperarHidratacion } from '../ayudas/esperas.ts';
+import { elegirOpcion } from '../ayudas/seleccion-nativa.ts';
 import { expect, sembrar, test } from '../configuracion/semilla.ts';
 import { fijarRelojServidor } from '../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../packages/dominio/escenarios/tipos.ts';
@@ -26,16 +27,6 @@ const ESC31_PASO0: Op[] = [
 
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
 
-async function elegir(page: Page, etiqueta: string, nombre: string): Promise<void> {
-  const control = campo(page, etiqueta);
-  await expect
-    .poll(() =>
-      control.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps$'))),
-    )
-    .toBe(true);
-  await control.selectOption({ label: nombre });
-}
-
 test.describe('PRU-E2E-PWA', () => {
   test.describe.configure({ timeout: 120_000 });
 
@@ -57,11 +48,11 @@ test.describe('PRU-E2E-PWA', () => {
     await sembrar(escenario, '2027-04-05');
     await page.goto('/registrar/gasto?periodo=2027-01-21');
     await esperarHidratacion(page);
-    await elegir(page, t.cuenta, 'Ahorro');
+    // [CH-305] Los campos v3 (C-45 §4.8, C-49): el billete «Total», la cuenta y, con «Una», la categoría del gasto entero.
+    await campo(page, t.totalV3).fill('50');
+    await elegirOpcion(page, t.cuentaV3, 'Ahorro');
     await campo(page, t.fecha).fill('2027-02-10');
-    await campo(page, t.total).fill('50');
-    await campo(page, t.montoDeParte('1')).fill('50');
-    await elegir(page, t.categoriaDeParte('1'), 'Salidas');
+    await elegirOpcion(page, t.categoria, 'Salidas');
     await page.getByRole('button', { name: /^Guardar/ }).click();
 
     // El paso reemplaza el formulario en el mismo flujo.

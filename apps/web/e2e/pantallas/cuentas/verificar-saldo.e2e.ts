@@ -156,7 +156,8 @@ test.describe('PRU-E2E-CONC', () => {
       new RegExp(`/registrar/gasto\\?cuenta=${CUENTA}&fecha=2027-10-15&total=10\\.00`),
     );
     await expect(campo(page, rt.fecha)).toHaveValue('15/10/2027');
-    await expect(page.getByLabel(rg.total)).toHaveValue('10.00');
+    // [CH-305] El total de Registrar gasto es el billete «Total» (C-45 §4.8)
+    await expect(page.getByLabel(rg.totalV3, { exact: true })).toHaveValue('10.00');
     await expect(page.getByLabel(rg.comercio)).toHaveValue('Ajuste de conciliación');
   });
 
