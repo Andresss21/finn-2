@@ -177,7 +177,7 @@ Leé esto primero. Explica qué hay en este paquete, en qué orden usarlo y qué
 
 ### Orden de trabajo recomendado
 
-1. Importá `tokens.css` en la raíz y autohospedá **Archivo** (variable, ejes `wght` 100–900 y `wdth` 62–125) y **Big Shoulders Display** 700 y 800. Nada de otras familias.
+1. Importá `tokens.css` en la raíz y autohospedá **Archivo** (variable, ejes `wght` 100–900 y `wdth` 62–125; **[CH-306]** servida subconjuntada a lo que usan los tokens, `wght` 400–800 y `wdth` 72–100) y **Big Shoulders Display** 700 y 800. Nada de otras familias.
 2. Construí los componentes base y de dominio de `PANTALLAS.md` §2 antes que las pantallas. Cada componente usa solo variables de `tokens.css`; ningún color en hexadecimal en el código de un componente.
 3. Construí el marco: barra superior, barra inferior con la Bandeja al centro, barra lateral en computadora (§3).
 4. Construí las pantallas en este orden: Inicio, Presupuesto, Detalle de categoría, Bandeja, Registrar gasto, Cuentas, Gasto semanal (§4–§10). Para cada una hacé primero la vista principal y después cada estado listado.
@@ -1265,4 +1265,5 @@ Aprobadas en fases posteriores. Cada línea indica qué cambia y dónde está el
 - **CH-295** (corrección posterior de TA-597, 15 de noviembre de 2026, `08-tareas.md` §7). §6: el movimiento de C-52 §8 (viaje Presupuesto ↔ detalle, entrada escalonada, barras del historial). Marca **[CH-295]**.
 - **CH-296** (corrección posterior de TA-597, 22 de noviembre de 2026, `08-tareas.md` §7). 2.17: el panel de notificaciones en computadora (de arriba abajo, sin radio, desplazamiento único) y el pie aprobado en P6-25. Marca **[CH-296]**.
 - **CH-297** (corrección posterior de TA-597, 22 de noviembre de 2026, `08-tareas.md` §7). §3.2 y 2.17: en computadora el panel de notificaciones va pegado al borde derecho de la ventana, como los paneles laterales; enmienda esa frase de CH-259. Marca **[CH-297]**.
+- **CH-306** (corrección posterior de TA-597, 13 de diciembre de 2026, `08-tareas.md` §7). Paso 1 de «Orden de trabajo recomendado»: Archivo se sirve subconjuntada a los ejes que usan los tokens (`wght` 400–800, `wdth` 72–100), 58 KB en vez de 90 precargados; el dibujo no cambia. Marca **[CH-306]**.
 - **CH-304** (corrección posterior de TA-597, 13 de diciembre de 2026, `08-tareas.md` §7). §6 y §11: los escalonados del detalle de categoría de CH-295 salen de tokens (`--retardo-cascada` y el nuevo `--retardo-barras`). Marca **[CH-304]**.

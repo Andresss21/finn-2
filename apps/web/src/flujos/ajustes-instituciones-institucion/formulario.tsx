@@ -6,7 +6,6 @@
 // [C-45] El nombre es una fila de un `GrupoCampos` (CAMPOS-V3 §2); vacío, el botón se ve apagado y dice debajo qué falta (§5 y §11).
 import type { ErrorFinn } from '@finn/aplicacion/errores';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
-import * as z from 'zod';
 import { AvisoEnLinea } from '../../componentes/base/aviso';
 import { Boton } from '../../componentes/base/boton';
 import { EntradaTexto, GrupoCampos } from '../../componentes/base/campo';
@@ -16,6 +15,7 @@ import {
   SuperpuestoDeRuta,
   useCerrarFlujo,
 } from '../../componentes/navegacion/flujo-de-ruta';
+import { textosObligatorios } from '../../formularios/contrato-v3';
 import { useGuardarV3 } from '../../formularios/guardar-v3';
 import { useOperacion, type AccionEscritura } from '../../formularios/use-operacion';
 import { ajustesInstituciones as t } from '../../textos/ajustes-instituciones';
@@ -24,7 +24,8 @@ import { formularios } from '../../textos/formularios';
 const RUTA_PADRE = '/ajustes/instituciones';
 const REINTENTABLES = ['OCUPADO', 'INCIERTO', 'INTERNO'];
 const enSuCampo = (e: ErrorFinn): boolean => Object.values(e.campos ?? {}).includes(e.mensaje);
-const CONTRATO = z.object({ nombre: z.string().trim().min(1, t.completar) });
+// [CH-306] Sin Zod, que solo cargan las rutas con React Hook Form (formularios/contrato-v3.ts).
+const CONTRATO = textosObligatorios({ nombre: { mensaje: t.completar, recortar: true } });
 
 export interface PropsFormularioInstitucion {
   /** `guardarInstitucion` (OPT-07): la pone el lector, así el formulario se prueba sin servidor. */

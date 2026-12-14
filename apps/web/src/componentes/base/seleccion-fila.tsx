@@ -48,6 +48,8 @@ export interface PropsSeleccionFila {
   readonly derecha?: ReactNode;
   /** Siempre la lista, aunque haya 3 opciones o menos: las filas de categoría de C-49 §2 son lista, monto y ×, nunca segmentado. */
   readonly soloLista?: boolean | undefined;
+  /** [CH-300] La lista abierta va debajo de la fila, dentro de la hoja, en lugar de flotar sobre lo que sigue («Otra categoría…»). */
+  readonly enLinea?: boolean | undefined;
 }
 
 const MINIMO_SEGMENTADO = 2;
@@ -110,6 +112,7 @@ function ListaFila({
   etiquetaOculta = false,
   abiertaAlMontar = false,
   derecha,
+  enLinea = false,
 }: PropsSeleccionFila) {
   const id = useId();
   const disparador = useRef<HTMLButtonElement>(null);
@@ -122,11 +125,12 @@ function ListaFila({
   const elegida = orden.find((o) => o.valor === valor);
   const idOpcion = (k: number) => `${id}-o${String(k)}`;
 
+  // [CH-300] Solo al abrir y al mover la activa: con cada render, el desplazamiento con el dedo volvía a la activa.
   useEffect(() => {
     if (!abierta) return;
-    panel.current?.focus();
-    document.getElementById(idOpcion(activa))?.scrollIntoView({ block: 'nearest' });
-  });
+    panel.current?.focus({ preventScroll: true });
+    document.getElementById(`${id}-o${String(activa)}`)?.scrollIntoView({ block: 'nearest' });
+  }, [abierta, activa, id]);
 
   const abrir = () => {
     setActiva(Math.max(0, orden.indexOf(elegida as OpcionFila)));
@@ -242,6 +246,7 @@ function ListaFila({
               aria-labelledby={`${control.id}-l`}
               aria-activedescendant={idOpcion(activa)}
               className="campo-panel"
+              {...(enLinea ? { 'data-en-linea': '' } : {})}
               onKeyDown={alTeclear}
             >
               {grupos.map((g, i) => {
@@ -257,8 +262,9 @@ function ListaFila({
                       // Las teclas las maneja la lista; el puntero elige con mousedown, que deja el foco en ella.
                       tabIndex={-1}
                       className="campo-opcion"
-                      onPointerMove={() => {
-                        setActiva(k);
+                      onPointerMove={(e) => {
+                        // [CH-300] Con el dedo el movimiento es desplazar la lista, no marcar una opción.
+                        if (e.pointerType === 'mouse') setActiva(k);
                       }}
                       onMouseDown={(e) => {
                         e.preventDefault();

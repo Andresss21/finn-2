@@ -23,14 +23,15 @@ export const viewport: Viewport = {
   ],
 };
 
-// Archivos versionados en `src/fuentes/` (CH-58): el build no usa la red. Archivo variable, ejes `wght` 100-900 y `wdth`
-// 62-125; Big Shoulders Display solo 700 y 800 (06-identidad-visual §1). `font-stretch` va declarado para que el
-// navegador use el eje de ancho.
+// Archivos versionados en `src/fuentes/` (CH-58): el build no usa la red. Archivo variable; Big Shoulders Display solo 700 y
+// 800 (06-identidad-visual §1). `font-stretch` va declarado para que el navegador use el eje de ancho.
+// [CH-306] Archivo va subconjuntada a lo que usan los tokens, `wght` 400-800 y `wdth` 72-100 (90 KB → 58 KB precargados), con
+// `fontTools.varLib.instancer` sobre el latin de @fontsource-variable/archivo: dentro de esos rangos el dibujo es el mismo.
 const archivo = localFont({
   src: '../fuentes/archivo-latin-wdth-normal.woff2',
-  weight: '100 900',
+  weight: '400 800',
   style: 'normal',
-  declarations: [{ prop: 'font-stretch', value: '62% 125%' }],
+  declarations: [{ prop: 'font-stretch', value: '72% 100%' }],
   display: 'swap',
   preload: true,
   variable: '--tipo-cuerpo',
