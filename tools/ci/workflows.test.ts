@@ -361,7 +361,10 @@ describe('workflows: nocturno.yml (07 §6.1, §6.5; CH-02)', () => {
       expect(lista(j.needs), x).toEqual(['minutos']);
       expect(j.if, x).toBe("needs.minutos.outputs.correr == 'true'");
       expect(j.permissions, x).toBeUndefined();
-      const runs = j.steps.flatMap((p) => (p.run ? [p.run.trim()] : []));
+      // gitleaks prepara una herramienta (CH-304); no es una suite
+      const runs = j.steps.flatMap((p) =>
+        p.run && !PREPARACION.includes(p.id ?? '') ? [p.run.trim()] : [],
+      );
       expect(runs, x).toEqual([INSTALAR, 'pnpm ci:nocturno']);
     }
     expect(pkg.scripts['ci:nocturno']).toBe('node tools/ci/afecta.mjs nocturno');
@@ -393,6 +396,21 @@ describe('workflows: nocturno.yml (07 §6.1, §6.5; CH-02)', () => {
       expect(suites).toContain(`--project ${p}`);
     expect(suites).toContain("jsonEn('rapido')");
     expect(suites).toContain("pnpm test:integracion ${jsonEn('integracion')}");
+  });
+
+  it('workflows: suites instala gitleaks como rapido (misma versión, suma y pasos) antes de ci:nocturno, y los demás jobs no (CH-304)', () => {
+    const pasos = nj('suites').steps;
+    const i = pasos.findIndex((p) => p.id === 'gitleaks');
+    expect(i).toBeGreaterThanOrEqual(0);
+    const enRapido = job('rapido').steps.find((p) => p.id === 'gitleaks');
+    expect(pasos[i]?.env).toEqual(enRapido?.env);
+    expect(pasos[i]?.run).toBe(enRapido?.run);
+    expect(i).toBeLessThan(pasos.findIndex((p) => p.run === 'pnpm ci:nocturno'));
+    for (const x of Object.keys(n.jobs).filter((x) => x !== 'suites'))
+      expect(
+        nj(x).steps.some((p) => p.id === 'gitleaks' || /gitleaks/.test(p.run ?? '')),
+        x,
+      ).toBe(false);
   });
 
   it('workflows: la E2E completa corre en fragmentos 1..n con --shard i/n, sin cortar a los demás si uno falla, y cada uno sube su blob (CH-231, CH-266)', () => {
@@ -779,7 +797,7 @@ describe('workflows: control de gitleaks (SEG-gitleaks)', () => {
       { cwd: raiz, encoding: 'utf8' },
     );
 
-  it('workflows: en CI gitleaks está instalado (rapido lo instala antes de ci:rapido)', () => {
+  it('workflows: en CI gitleaks está instalado (rapido lo instala antes de ci:rapido y suites del nocturno antes de ci:nocturno, CH-304)', () => {
     if (enCi) expect(hay).toBe(true);
   });
 

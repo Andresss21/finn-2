@@ -108,6 +108,15 @@ beforeAll(async () => {
       reloj: { hoy: periodo.hoy, desfaseMs: 0 },
     });
   cargaVolumenMs = performance.now() - t0;
+  // [CH-302] Estadísticas y mapa de visibilidad al día después de sembrar, como los deja el autovacuum en la base
+  // real (07 §12.7): sin esto, la carga mide además las comprobaciones de visibilidad de filas recién escritas.
+  const mantenimiento = new pg.Client({ connectionString: base.urlAdmin });
+  await mantenimiento.connect();
+  try {
+    await mantenimiento.query('VACUUM (ANALYZE)');
+  } finally {
+    await mantenimiento.end();
+  }
 }, 3_600_000);
 
 describe('volumen sintético en la base', () => {
