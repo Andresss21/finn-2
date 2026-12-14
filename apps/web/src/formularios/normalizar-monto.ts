@@ -104,3 +104,12 @@ export function faltaRepartir(total: string, lineas: readonly string[]): Centavo
   const suma = sumarMontosEscritos(lineas);
   return t === undefined || suma === undefined ? undefined : Centavos.restar(t, suma);
 }
+
+/**
+ * [CH-310] Si el monto escrito alcanza `minimo`: solo decide qué muestra el formulario (como habilitar un botón, PF-3); el
+ * resultado nunca se envía y el servidor valida siempre.
+ */
+export function alcanza(texto: string, minimo: Centavos): boolean {
+  const r = normalizarMontoEscrito(texto);
+  return r.estado === 'valido' && Centavos.desdeTexto(r.texto) >= minimo;
+}

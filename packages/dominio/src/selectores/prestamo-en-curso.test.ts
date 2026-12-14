@@ -10,6 +10,7 @@ import { Centavos } from '../valores/centavos';
 import { FechaLocal } from '../valores/fecha-local';
 import { cuentas } from './cuentas';
 import { detalleCuenta } from './detalle-cuenta';
+import { formulario } from './formulario';
 
 const c = (n: number) => Centavos.desdeEntero(Math.round(n * 100));
 const f = (t: string) => FechaLocal.desdeTexto(t);
@@ -158,6 +159,44 @@ describe('préstamo en curso (P13, CH-261, CH-264)', () => {
       },
       cuotaEmparejada: { numero: 7, fecha: f('2026-12-08'), estado: 'pendiente' },
     });
+  });
+
+  it('PRU-DOM-CTA-871 [Q-detalleCuenta, CA-54.5] [CH-310] el saldo para liquidar hoy es el capital pendiente más el interés desde el último corte (la cuota 6, pagada antes de Finn, el 08/11/2026); el abono propone liquidar a la fecha elegida, también una pasada, y sin modelo no hay ninguno', () => {
+    // Del 08/11 al 13/11, 5 días: 3,934.62 × 8.25 % / 365 × 5 = 4.4466 → 4.45; para liquidar, 3,939.07.
+    const pr = detalleCuenta(estado(APERTURA, HOY), id('pr')).prestamo;
+    expect(pr?.capitalPendiente).toBe(c(3934.62));
+    expect(pr?.saldoParaLiquidar).toBe(c(3939.07));
+    const abono = (fecha?: string) =>
+      formulario(estado(APERTURA, HOY), {
+        operacion: 'cuota_prestamo',
+        prestamoId: id('pr'),
+        modalidad: 'abono',
+        ...(fecha === undefined ? {} : { fecha: f(fecha) }),
+      }).contexto;
+    expect(abono()).toMatchObject({
+      liquidacion: { capital: c(3934.62), interes: c(4.45), seguro: c(0), total: c(3939.07) },
+    });
+    // Registrada dos días después: a la fecha elegida (11/11) corren 3 días, 3,934.62 × 8.25 % / 365 × 3 = 2.6680 → 2.67.
+    expect(abono('2026-11-11')).toMatchObject({
+      liquidacion: { capital: c(3934.62), interes: c(2.67), seguro: c(0), total: c(3937.29) },
+    });
+    // Una cuota no propone liquidar; sin modelo no hay saldo para liquidar ni propuesta.
+    const cuota = formulario(estado(APERTURA, HOY), {
+      operacion: 'cuota_prestamo',
+      prestamoId: id('pr'),
+      modalidad: 'cuota',
+    }).contexto;
+    expect('liquidacion' in cuota).toBe(false);
+    const sinModelo = estado(APERTURA, HOY, null);
+    expect(detalleCuenta(sinModelo, id('pr')).prestamo?.saldoParaLiquidar).toBeUndefined();
+    expect(
+      'liquidacion' in
+        formulario(sinModelo, {
+          operacion: 'cuota_prestamo',
+          prestamoId: id('pr'),
+          modalidad: 'abono',
+        }).contexto,
+    ).toBe(false);
   });
 
   it('PRU-DOM-CTA-811 [Q-detalleCuenta] las cuotas 1 a 6, pagadas antes de Finn, nunca aparecen ni salen atrasadas; con la 7 en el futuro, lo proyectado y lo pagado hasta hoy son 0; vencida la 7 sin registrarse, sale atrasada (CH-264)', () => {

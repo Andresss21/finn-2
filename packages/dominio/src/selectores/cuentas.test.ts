@@ -648,14 +648,15 @@ describe('PRU-DOM-CTA', () => {
     });
     expect(detalleCuenta(i, id('mc')).acciones.bloqueosArchivo).toEqual(['cuenta_con_saldo']);
 
-    // Un abono a capital reduce el saldo desde la primera cuota posterior a su fecha (Anexo A.2).
+    // Un abono a capital reduce el saldo desde la primera cuota posterior a su fecha (Anexo A.2). [CH-310] Esa cuota cobra el
+    // interés en proporción (regla 5): 902.60 × 2 días (10 al 12 abr) + 802.60 × 28 días, a 12 % / 365 = 7.9818 → 7.98.
     expect(pr?.amortizacion?.[3]).toEqual({
       numero: 4,
       fecha: f('2027-05-10'),
-      interes: c(7.92),
+      interes: c(7.98),
       seguro: c(0),
-      capital: c(102.08),
-      saldo: c(700.52),
+      capital: c(102.02),
+      saldo: c(700.58),
       estado: 'pendiente',
       pagado: c(0),
     });

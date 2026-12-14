@@ -81,7 +81,7 @@ describe('PRU-DOM-CTA', () => {
     expect(() => p(m('1.00'), 1, 0)).toThrow(RangeError);
     expect(() => p(m('1.00'), 0.5, 2)).toThrow(RangeError);
 
-    // Tabla de A.2 con el abono a capital del 20 de marzo (reglas 1 a 5).
+    // Tabla de A.2 con el abono a capital del 20 de marzo (reglas 1 a 5, [CH-310]).
     const tabla = bancoAgricola.proyectar(ejemplo, [abono]);
     expect(tabla.slice(0, 4)).toEqual([
       {
@@ -120,10 +120,11 @@ describe('PRU-DOM-CTA', () => {
         fecha: f('2027-04-15'),
         dias: 31,
         saldoInicial: m('9001.62'),
-        interes: m('91.74'),
+        // [CH-310] regla 5 proporcional: 9,501.62 × 5 días + 9,001.62 × 26 días, a 12 % / 365 = 92.5644 → 92.56
+        interes: m('92.56'),
         seguro: m('4.50'),
-        capital: m('253.76'),
-        saldoFinal: m('8747.86'),
+        capital: m('252.94'),
+        saldoFinal: m('8748.68'),
       },
     ]);
 
@@ -261,6 +262,50 @@ describe('PRU-DOM-CTA', () => {
       campo: 'prestamoId',
       datos: { prestamoId: id('pr') },
     });
+  });
+
+  it('PRU-DOM-CTA-870 [CA-54.5, CA-55.1] [CH-310] la cuota que sigue a un abono cobra el interés en proporción (regla 5) también en el desglose propuesto (regla 8), y el interés al día para liquidar corre desde la última cuota pagada, con los abonos de por medio, a una fecha pasada o futura', () => {
+    // Regla 8 con el abono del 20 de marzo: el mismo desglose de la cuota 3 que la tabla de A.2 recalculada.
+    expect(bancoAgricola.desglosePropuesto(ejemplo, 3, m('9001.62'), [abono])).toEqual({
+      interes: m('92.56'),
+      seguro: m('4.50'),
+      capital: m('252.94'),
+    });
+    // Un abono fuera del intervalo de la cuota (antes del 15 mar) ya está en el capital registrado: no cambia la cuota 3.
+    const viejo = { ...abono, fecha: f('2027-03-01') };
+    expect(bancoAgricola.desglosePropuesto(ejemplo, 3, m('9001.62'), [viejo])).toEqual({
+      interes: m('91.74'),
+      seguro: m('4.50'),
+      capital: m('253.76'),
+    });
+
+    // Sin cuotas pagadas el corte es F₀: del 15 al 25 ene, 10,000 × 12 % / 365 × 10 = 32.8767 → 32.88.
+    expect(bancoAgricola.interesAlDia(ejemplo, [], f('2027-01-25'), m('10000.00'))).toBe(
+      m('32.88'),
+    );
+    // Cuotas 1 y 2 pagadas: el corte es el 15 mar; 9,501.62 × 5 días hasta el abono y 9,001.62 × 16 días hasta el 5 abr.
+    const pagadas = [
+      pago('p1', '2027-02-15', '350.00', 1),
+      pago('p2', '2027-03-15', '350.00', 2),
+      abono,
+    ];
+    expect(bancoAgricola.interesAlDia(ejemplo, pagadas, f('2027-04-05'), m('9001.62'))).toBe(
+      m('62.97'),
+    );
+    // A una fecha anterior (la del abono) corre solo el saldo anterior: 9,501.62 × 5 días = 15.6191 → 15.62.
+    expect(bancoAgricola.interesAlDia(ejemplo, pagadas, f('2027-03-20'), m('9001.62'))).toBe(
+      m('15.62'),
+    );
+    // La cuota 1 pagada antes de su fecha cubre el interés hasta el 15 feb: el 12 feb no corre nada.
+    const adelantada = [pago('p1', '2027-02-10', '350.00', 1)];
+    expect(bancoAgricola.interesAlDia(ejemplo, adelantada, f('2027-02-12'), m('9756.92'))).toBe(
+      Centavos.cero,
+    );
+    // El modelo calcula a cualquier fecha (el formulario la limita a hoy): con la cuota 1 vencida sin pagar, el corte sigue en
+    // F₀ y corren 41 días: 10,000 × 12 % / 365 × 41 = 134.7945 → 134.79.
+    expect(bancoAgricola.interesAlDia(ejemplo, [], f('2027-02-25'), m('10000.00'))).toBe(
+      m('134.79'),
+    );
   });
 
   it('PRU-DOM-CTA-840 [Q-detalleCuenta, FT-55] las cuotas pagadas antes de Finn se calculan desde el monto original con las reglas de A.2: el préstamo del usuario de $6,295.00 al 8.25 %, seguro $4.97, apertura 08/05/2026 y 6 de 18 pagadas da las cuotas 1 a 6 al centavo y el saldo $4,280.21 tras la 6, aunque el capital registrado sea otro (CH-283)', () => {

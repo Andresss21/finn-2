@@ -20,6 +20,11 @@ export const cuentasCuota = {
   sinModelo: 'Este préstamo no tiene un modelo de cálculo: escribí el desglose a mano.',
   sinPropuesta: 'No hay una cuota pendiente cerca de esta fecha: escribí el desglose a mano.',
   abonoNota: (cero: string) => `Todo el monto va a capital; interés y seguro quedan en ${cero}.`,
+  // [CH-310] un abono que alcanza el capital pendiente liquida el préstamo, con el interés a la fecha elegida
+  liquidarNota: (total: string, interes: string) =>
+    `Con este monto liquidás el préstamo: a esta fecha se deben ${total}, con ${interes} de interés acumulado. Podés corregir el desglose.`,
+  guardarLiquidacion: 'Guardar liquidación',
+  listoLiquidacion: 'Préstamo liquidado',
   elegirOrigen: 'Elegí con qué pagás.',
   elegirCategoria: 'Elegí una categoría.',
   completar: 'Completá este campo.',

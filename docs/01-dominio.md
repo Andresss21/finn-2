@@ -1045,6 +1045,7 @@ Una meta de una categoría archivada se conserva, pero no se evalúa. [Propio]
   - capital + interés + seguro = total, cada componente ≥ 0.
   - capital ≤ capital pendiente.
   - En un abono a capital, interés = seguro = 0.
+  - **[CH-310]** Liquidar el préstamo es una cuota con capital = capital pendiente e interés = el acumulado a la fecha del pago (Anexo A.1, salida 7), seguro = 0. El abono a capital no cambia: va todo a capital.
 - **Hechos:** transacción de tipo cuota o abono, con efectos (cuenta de origen −total; préstamo −capital; interés y seguro registrados como costo) y una línea a la categoría por el total.
 - **Derivados:** capital pendiente; un consumo en la categoría con el medio de la cuenta de origen (débito, o tarjeta t con reparto D2 y traslado); deuda y S(t) si se pagó con tarjeta; tabla de amortización y comparación (Anexo A).
 
@@ -2171,9 +2172,11 @@ En todos los casos manda 00-decisiones.md (o la resolución citada).
   4. Estado de cada cuota: pagada, parcial, pendiente o atrasada.
   5. Comparación entre lo proyectado y lo pagado.
   6. **[CH-283]** En un préstamo en curso, las cuotas 1 a p₀ calculadas desde M (número, fecha, interés, seguro, capital y saldo). No se emparejan, no tienen estado de la salida 4 ni entran en la comparación de la salida 5. Si desde M alguna no amortiza capital, o M es 0, no hay ninguna.
+  7. **[CH-310]** Interés acumulado a una fecha f, para liquidar: redondeo(Σ Bₛ × i / 365 × dₛ) desde el último corte hasta f, sobre el capital pendiente registrado y con los abonos de por medio como en la regla 5. El corte es la fecha de la última cuota pagada (regla 6), o F_p₀ (F₀ si p₀ = 0) si no hay ninguna; si esa cuota se pagó antes de su fecha y f no la alcanza, es 0. El seguro no se devenga por día y no entra. **Saldo para liquidar** en f = capital pendiente + ese interés.
 - **Límites:**
   - El modelo nunca cambia hechos ni números del presupuesto.
   - El capital pendiente siempre es el de §4.3 (el capital registrado), no el que proyecta el modelo.
+  - **[CH-310]** El saldo para liquidar (salida 7) es presentación y propuesta: no cambia hechos ni números del presupuesto; solo se registra si el usuario guarda la liquidación (OP-24, cuota).
   - **[CH-283]** Las cuotas de la salida 6 son solo presentación: no cambian hechos, saldos, Listo para asignar ni cuentas, ni lo proyectado o pagado hasta hoy, ni el interés y el seguro pagados (que salen solo de los pagos registrados en Finn).
 
 ### A.2 Modelo "Banco Agrícola" (de Finn 1.0) — ⚠ para validar contra un estado de cuenta real
@@ -2184,10 +2187,10 @@ En todos los casos manda 00-decisiones.md (o la resolución citada).
 2. **Interés:** I_k = redondeo(B_{k−1} × i / 365 × d_k), con d_k = F_k − F_{k−1} en días reales y B₀ = M. *(Validar la base de 365 días en años bisiestos y el tipo de redondeo; se asume mitad hacia arriba al centavo.)*
 3. **Seguro:** Seg_k = redondeo(B_{k−1} × S₁ / M), proporcional al saldo. *(Validar si se aplica sobre el saldo antes de la cuota.)*
 4. **Capital:** C_k = mín(Q − I_k − Seg_k, B_{k−1}). B_k = B_{k−1} − C_k. La última cuota puede ser menor que Q.
-5. **Abono a capital:** reduce B desde la cuota siguiente. Q se mantiene y el plazo se acorta. *(Validar si el interés de la cuota siguiente se calcula sobre el saldo reducido durante todo el intervalo o en proporción a los días antes y después del abono.)*
+5. **Abono a capital:** reduce B desde la cuota siguiente. Q se mantiene y el plazo se acorta. ~~*(Validar si el interés de la cuota siguiente se calcula sobre el saldo reducido durante todo el intervalo o en proporción a los días antes y después del abono.)*~~ **[CH-310]** El interés de la cuota siguiente es proporcional: I_k = redondeo(Σ Bₛ × i / 365 × dₛ), con el saldo anterior por los días desde F_{k−1} hasta el abono y el reducido por los días desde el abono hasta F_k (con varios abonos, un tramo por cada uno), y un solo redondeo. El seguro sigue sobre el saldo reducido (regla 3). *(Para validar contra un estado de cuenta, como el resto de A.2.)*
 6. **Cuota pagada:** cuando la suma de los pagos emparejados con ella es ≥ 0.99 × Q.
 7. **Emparejamiento de un pago real:** por número de cuota si se indicó. Si no, con la cuota no pagada cuya fecha esté a ±10 días o menos; si hay varias, la más cercana.
-8. **Desglose propuesto para un pago real:** I_k, Seg_k y C_k recalculados con el saldo real B = capital pendiente registrado y las fechas programadas F_k. *(Validar si el banco usa los días reales entre pagos efectivos.)*
+8. **Desglose propuesto para un pago real:** I_k, Seg_k y C_k recalculados con el saldo real B = capital pendiente registrado y las fechas programadas F_k. **[CH-310]** Si hay abonos registrados entre F_{k−1} y F_k, el interés es el proporcional de la regla 5: antes de cada abono, el saldo es B más lo abonado desde entonces. *(Validar si el banco usa los días reales entre pagos efectivos.)*
 9. **No modelado:** intereses moratorios y comisiones por atraso. *(Validar.)*
 
 **Ejemplo numérico** (para validación): M = 10,000; i = 12%; S₁ = 5.00; Q = 350; F₀ = 15 ene 2027.
@@ -2197,9 +2200,11 @@ En todos los casos manda 00-decisiones.md (o la resolución citada).
 | 1 | 15 feb 2027 | 31 | 10,000.00 | 101.92 | 5.00 | 243.08 | 9,756.92 |
 | 2 | 15 mar 2027 | 28 | 9,756.92 | 89.82 | 4.88 | 255.30 | 9,501.62 |
 | — | 20 mar 2027 | — | Abono a capital de 500 | — | — | 500.00 | 9,001.62 |
-| 3 | 15 abr 2027 | 31 | 9,001.62 | 91.74 | 4.50 | 253.76 | 8,747.86 |
+| 3 | 15 abr 2027 | 31 | 9,001.62 | ~~91.74~~ 92.56 | 4.50 | ~~253.76~~ 252.94 | ~~8,747.86~~ 8,748.68 |
 
 Cálculo del interés de la cuota 1: 10,000 × 0.12 / 365 × 31 = 101.9178 → 101.92.
+
+**[CH-310]** Cuota 3 con la regla 5 proporcional: (9,501.62 × 5 días, del 15 al 20 mar, + 9,001.62 × 26 días, del 20 mar al 15 abr) × 0.12 / 365 = 92.5644 → 92.56; capital 350 − 92.56 − 4.50 = 252.94. Saldo para liquidar el 5 abr 2027 con las cuotas 1 y 2 pagadas (salida 7): 9,001.62 + (9,501.62 × 5 + 9,001.62 × 16) × 0.12 / 365 = 9,001.62 + 62.97 = 9,064.59.
 
 ### A.3 Modelo de inversión
 

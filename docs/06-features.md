@@ -3539,6 +3539,7 @@ Reglas comunes a todas las fichas:
 1. Detalle del préstamo → `/cuentas/[cuentaId]/cuota?modalidad=cuota|abono&fecha=` (flujo corto) → `formulario({ operacion: 'cuota_prestamo' })`.
 2. Origen (efectivo o tarjeta, C-1), fecha, total y categoría (propuesta: la de la última cuota).
 3. Cuota con modelo: desglose propuesto, que se recalcula al cambiar la fecha si no se editó (05 §2.7).
+3b. **[CH-310]** El detalle del préstamo ofrece «Abonar a capital» junto a «Pagar» y, con modelo, «Para liquidar hoy» (capital pendiente + interés acumulado, 01 A.1 salida 7). En el abono con modelo, si el total alcanza el capital pendiente, el flujo propone liquidar a la fecha elegida (también una pasada): total, capital pendiente e interés acumulado a esa fecha, editables; se guarda como cuota (OP-24). Cambiar la fecha recalcula el interés.
 4. OP-24; después, AV-02 o AV-03 si la categoría queda sobregirada.
 
 **Piezas.**
@@ -3549,7 +3550,7 @@ Reglas comunes a todas las fichas:
 
 **Reglas.** 01 OP-24, H6, P3, supuesto 16, C-1, CB-07, Anexo A; 04 OP-24.
 
-**Estados.** Préstamo sin modelo: desglose a mano, sin propuesta. Abono: interés y seguro en $0.00.
+**Estados.** Préstamo sin modelo: desglose a mano, sin propuesta. Abono: interés y seguro en $0.00. **[CH-310]** Liquidación (abono con modelo que alcanza el capital): desglose propuesto a la fecha, «Guardar liquidación», «Préstamo liquidado»; sin modelo no se propone.
 
 **Errores y textos.** `desglose_no_cuadra`, `capital_mayor_que_pendiente`, `categoria_archivada`, `categoria_de_pago_no_permitida`. Sin textos nuevos.
 

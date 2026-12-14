@@ -75,6 +75,9 @@ export interface Propuesta {
   readonly numeroCuota: number;
 }
 
+/** [CH-310] Lo que se debe para liquidar a la fecha del formulario: capital pendiente + interés al día, en texto. */
+export type Liquidacion = Omit<Propuesta, 'numeroCuota'>;
+
 /** Valores con que abre: la fecha es la de la URL o el `hoy` del servidor (05 §5.5). */
 export const valoresIniciales = (
   fecha: string,

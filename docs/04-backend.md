@@ -2086,7 +2086,8 @@ Reglas comunes de 3.4 y 3.5:
 #### OP-24 Pagar cuota de préstamo o abonar a capital
 
 - **Entrada:** `id`; `modalidad: 'cuota' | 'abono'`; `origenId` (efectivo o tarjeta, C-1); `prestamoId`; `fecha`; `total`; `categoriaId`; cuota: `capital`, `interes`, `seguro` (`MontoTexto` o `"0"`), `numeroCuota?`.
-- **Desglose propuesto [CH-36]:** la previsualización devuelve en `propuesta` (4.3) el desglose del modelo del préstamo (Anexo A de 01), si tiene modelo, y la cuota emparejada con la `fecha` de la entrada, o con `numeroCuota` si se indicó (Anexo A.2, puntos 7 y 8). El usuario lo confirma o lo corrige en la entrada. `numeroCuota` solo elige esa cuota: 03 no tiene una columna para guardarlo.
+- **Desglose propuesto [CH-36]:** la previsualización devuelve en `propuesta` (4.3) el desglose del modelo del préstamo (Anexo A de 01), si tiene modelo, y la cuota emparejada con la `fecha` de la entrada, o con `numeroCuota` si se indicó (Anexo A.2, puntos 7 y 8). El usuario lo confirma o lo corrige en la entrada. `numeroCuota` solo elige esa cuota: 03 no tiene una columna para guardarlo. **[CH-310]** Con abonos registrados en el intervalo de la cuota, el interés propuesto es el proporcional (A.2 reglas 5 y 8).
+- **Liquidación [CH-310]:** no es otra operación ni otro tipo: es OP-24 en modalidad `cuota` con `capital` = capital pendiente, `interes` = el acumulado a la `fecha` (01 A.1, salida 7) y `seguro` = 0, que propone `formulario({ operacion: 'cuota_prestamo', modalidad: 'abono', fecha })` en `liquidacion` (6.14.4). El abono no cambia (interés = seguro = 0) y `abono_capital` y su comprobación en 03 §4.5.1 tampoco: sin migración.
 - **Precondiciones:** capital + interés + seguro = total (`desglose_no_cuadra`); capital ≤ capital pendiente (`capital_mayor_que_pendiente`); categoría normal y activa.
 - **Hechos:** PT con `tipo = 'cuota_prestamo'` (efectos: `−total` en el origen; en el préstamo `monto = −capital`, `interes`, `seguro`) o `'abono_capital'` (efectos: `−total` y `−total`); una línea a la categoría por el total.
 - **Avisos:** estado: AV-02 o AV-03 si la categoría queda sobregirada (con tarjeta, D2 con traslado).
@@ -2791,6 +2792,7 @@ interface DetalleCuentaDto extends Encabezado {
   prestamo?: {
     condiciones: CondicionesPrestamoDto;                 // columnas de prestamos (03 §3.6)
     capitalPendiente: Centavos;
+    saldoParaLiquidar?: Centavos;                        // [CH-310] 01 A.1 salida 7 a `hoy`: capital pendiente + interés acumulado; solo con modelo y capital > 0
     proximaCuota?: { fecha: FechaLocal; monto: Centavos; numero: number };   // [CH-252] la de 6.5, con modelo o sin él
     amortizacion: { numero: number; fecha: FechaLocal; interes; seguro; capital; saldo: Centavos;
                     estado: 'pagada' | 'parcial' | 'pendiente' | 'atrasada'; pagado: Centavos }[] | null;  // null sin modelo
@@ -3287,7 +3289,7 @@ interface Catalogos {
 |---|---|---|
 | `registrar` | `{ cuentaPropuesta?: Ref }`: la de `cuentaId` o, en gastos, la cuenta del último gasto registrado | Hechos |
 | `pagar_tarjeta` | Por tarjeta: `{ tarjeta, deuda, saldoAFavor, reservado (R⁺), disponiblePago (Disp(pago(t), A)), faltaReservar (S), desgloseAlPagar: { deudaAnterior, cargosDelCiclo, yaPagado, paraNoGenerarIntereses, ultimoCorte }, origenPropuesto?: Ref }` | `tarjeta(t)`, `desgloseAlPagar(t, hoy)` (§4.14), `origenPropuestoPagoTarjeta(t)` (BE-41) |
-| `cuota_prestamo` | `{ prestamo: Ref; capitalPendiente; cuotaPactada; tieneModelo; desglosePropuesto?: { capital; interes; seguro; total; numeroCuota }; cuotaEmparejada?: { numero; fecha; estado }; categoriaPropuesta?: Ref }` | `desglosePropuesto(prestamo, fecha ?? hoy)` (Anexo A.2 puntos 7 y 8); `categoriaUltimaCuota` (la categoría de la última cuota o abono a ese préstamo; si no hay, la de su programada de cuota activa) |
+| `cuota_prestamo` | `{ prestamo: Ref; capitalPendiente; cuotaPactada; tieneModelo; desglosePropuesto?: { capital; interes; seguro; total; numeroCuota }; cuotaEmparejada?: { numero; fecha; estado }; liquidacion?: { capital; interes; seguro; total }; categoriaPropuesta?: Ref }` | `desglosePropuesto(prestamo, fecha ?? hoy)` (Anexo A.2 puntos 7 y 8); **[CH-310]** `liquidacion` solo en modalidad `abono`, con modelo y capital > 0: `liquidacionAl(prestamo, fecha ?? hoy)` (01 A.1 salida 7: capital pendiente, interés acumulado a esa fecha, seguro 0 y su total); `categoriaUltimaCuota` (la categoría de la última cuota o abono a ese préstamo; si no hay, la de su programada de cuota activa) |
 | `editar_transaccion` | Todo `DetalleTransaccionDto` (6.7.2), más las categorías y cuentas archivadas que ya usa la transacción (marcadas), más `capacidadDevolucion` si tiene devoluciones | `restriccionesTransaccion`, `capacidadDevolucion` |
 | `cobrar` | `{ lineas: { lineaId; transaccionId; deudor; fechaOrigen; comercio; monto; abierto; medio: 'tarjeta' \| 'debito'; tarjeta?: Ref; propuestaAV22: boolean }[] }`: las líneas por cobrar con saldo abierto a `fecha ?? hoy`, filtradas por `lineaId` o `deudorId`. `propuestaAV22` = por cobrar con tarjeta (la asignación se ofrece si el cobro entra en efectivo) | `porCobrarAbiertos(fecha)` (§4.10) |
 | `condonar` | `{ linea: { lineaId; deudor; abierto; medio; fechaOrigen }; categoriaPropuesta?: Ref }` | `porCobrar(linea)`; propuesta de 01 OP-32 |

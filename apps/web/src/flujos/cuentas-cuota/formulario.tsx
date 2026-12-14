@@ -20,6 +20,7 @@ import { useReemplazarBusqueda } from '../../componentes/navegacion/use-reemplaz
 import { formatearMonto, formatearMontoTexto } from '../../formato';
 import { useGuardarV3 } from '../../formularios/guardar-v3';
 import { useFormularioFinn } from '../../formularios/use-formulario-finn';
+import { alcanza } from '../../formularios/normalizar-monto';
 import { useOperacion, type AccionEscritura } from '../../formularios/use-operacion';
 import { pagarCuotaPrestamo } from '../../servidor/acciones/transacciones';
 import { cuentasCuota as t } from '../../textos/cuentas-cuota';
@@ -30,6 +31,7 @@ import {
   contratoDe,
   valoresIniciales,
   type Campos,
+  type Liquidacion,
   type Modalidad,
   type Propuesta,
 } from './campos';
@@ -56,6 +58,8 @@ export interface PropsFormularioCuentasCuota {
   readonly cuotaPactada: string;
   readonly tieneModelo: boolean;
   readonly propuesta: Propuesta | undefined;
+  /** [CH-310] En un abono con modelo: lo que se debe para liquidar a la fecha del formulario. */
+  readonly liquidacion?: Liquidacion | undefined;
   readonly categoriaPropuesta: string | undefined;
 }
 
@@ -73,8 +77,12 @@ export function FormularioCuentasCuota(props: PropsFormularioCuentasCuota) {
   const titulo = esCuota ? t.tituloCuota : t.tituloAbono;
   const rutaPadre = `/cuentas/${prestamoId}`;
   const reemplazarBusqueda = useReemplazarBusqueda();
+  // [CH-310] Un abono que alcanza el capital pendiente liquida: se registra como cuota con el interés al día.
+  const liquidarRef = useRef(false);
   const enviar: AccionEscritura = (payload) =>
-    pagarCuotaPrestamo(aEntradaDeAccion(modalidad, prestamoId, payload));
+    pagarCuotaPrestamo(
+      aEntradaDeAccion(liquidarRef.current ? 'cuota' : modalidad, prestamoId, payload),
+    );
   const operacion = useOperacion({ accion: enviar, creacion: true });
   const [inicial] = useState(() =>
     valoresIniciales(
@@ -98,13 +106,24 @@ export function FormularioCuentasCuota(props: PropsFormularioCuentasCuota) {
       if (!editados.current.has(n)) setValue(n, propuesta[n], { shouldDirty: false });
   }, [propuesta, setValue]);
 
+  const { liquidacion } = props;
+  const liquidar =
+    !esCuota && liquidacion !== undefined && alcanza(c.total, props.capitalPendiente);
+  liquidarRef.current = liquidar;
+  // Al llegar al capital, o con la liquidación de otra fecha, se propone el total para liquidar y su desglose (05 §2.7).
+  useEffect(() => {
+    if (!liquidar) return;
+    for (const n of CAMPOS_PROPUESTOS) setValue(n, liquidacion[n], { shouldDirty: true });
+  }, [liquidar, liquidacion, setValue]);
+
   const poner = (n: keyof Campos) => (valor: string) => {
     if ((CAMPOS_PROPUESTOS as readonly string[]).includes(n)) editados.current.add(n);
     setValue(n, valor as never, { shouldDirty: true, shouldValidate: formState.isSubmitted });
   };
   const cambiarFecha = (fecha: string) => {
     setValue('fecha', fecha, { shouldDirty: true, shouldValidate: formState.isSubmitted });
-    if (esCuota && props.tieneModelo) reemplazarBusqueda({ modalidad, fecha });
+    // [CH-310] el abono también relee: la liquidación es a la fecha elegida
+    if (props.tieneModelo) reemplazarBusqueda({ modalidad, fecha });
   };
   const error = (n: keyof Campos): string | undefined => formState.errors[n]?.message;
   const conError = (n: keyof Campos): { error?: string } => {
@@ -124,9 +143,14 @@ export function FormularioCuentasCuota(props: PropsFormularioCuentasCuota) {
   if (estado === 'listo' && exito !== undefined) {
     const monto = formatearMontoTexto(c.total);
     return (
-      <PaginaFlujoDeRuta titulo={esCuota ? t.listoCuota : t.listoAbono} rutaPadre={rutaPadre}>
+      <PaginaFlujoDeRuta
+        titulo={esCuota ? t.listoCuota : liquidar ? t.listoLiquidacion : t.listoAbono}
+        rutaPadre={rutaPadre}
+      >
         <div className="flex flex-col gap-4">
-          <Resultado texto={(esCuota ? t.cuotaGuardada : t.abonoGuardado)(monto, prestamoNombre)} />
+          <Resultado
+            texto={(esCuota || liquidar ? t.cuotaGuardada : t.abonoGuardado)(monto, prestamoNombre)}
+          />
           {exito.avisos.map((a) => (
             <AvisoEnLinea key={a.codigo} estado="informacion" aparecioDespues>
               {t.avisos[a.codigo] ?? a.mensaje}
@@ -209,14 +233,19 @@ export function FormularioCuentasCuota(props: PropsFormularioCuentasCuota) {
               requerido
             />
           </GrupoCampos>
-          {esCuota ? (
+          {esCuota || liquidar ? (
             <>
               <p>
-                {propuesta !== undefined
-                  ? t.propuestaCuota(String(propuesta.numeroCuota))
-                  : props.tieneModelo
-                    ? t.sinPropuesta
-                    : t.sinModelo}
+                {liquidar
+                  ? t.liquidarNota(
+                      formatearMontoTexto(liquidacion.total),
+                      formatearMontoTexto(liquidacion.interes),
+                    )
+                  : propuesta !== undefined
+                    ? t.propuestaCuota(String(propuesta.numeroCuota))
+                    : props.tieneModelo
+                      ? t.sinPropuesta
+                      : t.sinModelo}
               </p>
               <GrupoCampos>
                 {(['capital', 'interes', 'seguro'] as const).map((n) => (
@@ -250,7 +279,7 @@ export function FormularioCuentasCuota(props: PropsFormularioCuentasCuota) {
             className="w-full"
             {...guardar.boton}
           >
-            {esCuota ? t.guardarCuota : t.guardarAbono}
+            {esCuota ? t.guardarCuota : liquidar ? t.guardarLiquidacion : t.guardarAbono}
           </Boton>
         </form>
       )}

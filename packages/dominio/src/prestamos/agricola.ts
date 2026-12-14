@@ -87,21 +87,68 @@ const pagadasAntes = (c: CondicionesModelo): number => c.cuotasPagadas ?? 0;
 const fechaCuota = (c: CondicionesModelo, k: number): FechaLocal =>
   FechaLocal.sumarMeses(c.fechaApertura, k);
 
-/** Reglas 2 a 4 para la cuota k con saldo inicial B. */
+/**
+ * [CH-310] Interés de Σ Bₛ × dₛ (centavos·día, reglas 2 y 5): redondeo(Σ Bₛ × i / 365 × dₛ), con un solo redondeo al final.
+ */
+const interesDe = (c: CondicionesModelo, saldoPorDias: number): Centavos =>
+  Centavos.proporcionMitadArriba(
+    Centavos.desdeEntero(saldoPorDias),
+    c.tasaNominalAnualMillonesimas,
+    DEN_INTERES,
+  );
+
+/** [CH-310] El saldo corrido desde `desde`: lo acumulado antes (Σ Bₛ × dₛ) y la fecha desde la que corre el saldo actual. */
+interface Tramo {
+  readonly antes: number;
+  readonly desde: FechaLocal;
+}
+
+/** [CH-310] Regla 5: cada abono cierra el tramo del saldo anterior y el saldo reducido corre desde su fecha. */
+function tramoTrasAbono(t: Tramo, saldo: Centavos, fecha: FechaLocal): Tramo {
+  if (FechaLocal.comparar(fecha, t.desde) <= 0) return t;
+  return { antes: t.antes + saldo * FechaLocal.diasEntre(t.desde, fecha), desde: fecha };
+}
+
+/** Reglas 2 a 4 para la cuota k con saldo B; [CH-310] con abonos en el intervalo, el interés es proporcional (regla 5). */
 function desglose(
   c: CondicionesModelo,
   k: number,
   saldo: Centavos,
+  tramo: Tramo = { antes: 0, desde: fechaCuota(c, k - 1) },
 ): DesgloseCuota & { dias: number } {
-  const dias = FechaLocal.diasEntre(fechaCuota(c, k - 1), fechaCuota(c, k));
-  const interes = Centavos.proporcionMitadArriba(
-    saldo,
-    c.tasaNominalAnualMillonesimas * dias,
-    DEN_INTERES,
-  );
+  const fecha = fechaCuota(c, k);
+  const dias = FechaLocal.diasEntre(fechaCuota(c, k - 1), fecha);
+  const interes = interesDe(c, tramo.antes + saldo * FechaLocal.diasEntre(tramo.desde, fecha));
   const seguro = Centavos.proporcionMitadArriba(saldo, c.seguroPrimerMes, c.montoOriginal);
   const resto = Centavos.restar(Centavos.restar(c.cuotaPactada, interes), seguro);
   return { dias, interes, seguro, capital: Centavos.min(resto, saldo) };
+}
+
+/**
+ * [CH-310] El tramo hasta `hasta` con los abonos de `[desde, hasta)` (o `[desde, hasta]` si `incluido`), sobre el saldo
+ * registrado de hoy: antes de cada abono el saldo era el de hoy más su capital y los de después.
+ */
+function tramoRegistrado(
+  saldo: Centavos,
+  desde: FechaLocal,
+  hasta: FechaLocal,
+  pagos: readonly PagoPrestamo[],
+  incluido = false,
+): { tramo: Tramo; saldo: Centavos } {
+  const fin = incluido ? 1 : 0;
+  const abonos = ordenar(pagos).filter(
+    (p) =>
+      p.tipo === 'abono' &&
+      FechaLocal.comparar(p.fecha, desde) >= 0 &&
+      FechaLocal.comparar(p.fecha, hasta) < fin,
+  );
+  let b = abonos.reduce((s, p) => Centavos.sumar(s, p.capital), saldo);
+  let tramo: Tramo = { antes: 0, desde };
+  for (const p of abonos) {
+    tramo = tramoTrasAbono(tramo, b, p.fecha);
+    b = Centavos.restar(b, p.capital);
+  }
+  return { tramo, saldo: b };
 }
 
 /**
@@ -138,7 +185,8 @@ const ordenar = (pagos: readonly PagoPrestamo[]): PagoPrestamo[] =>
 
 /**
  * Reglas 1 a 5. Un abono reduce B desde la primera cuota con fecha posterior a la suya; Q se
- * mantiene y el plazo se acorta. La proyección termina con B = 0 o en la cuota n.
+ * mantiene y el plazo se acorta. [CH-310] Esa cuota cobra el interés en proporción: el saldo anterior hasta el abono y el
+ * reducido desde él. La proyección termina con B = 0 o en la cuota n.
  */
 function proyectar(c: CondicionesModelo, pagos: readonly PagoPrestamo[]): FilaProyeccion[] {
   const abonos = ordenar(pagos.filter((p) => p.tipo === 'abono'));
@@ -147,12 +195,14 @@ function proyectar(c: CondicionesModelo, pagos: readonly PagoPrestamo[]): FilaPr
   let a = 0;
   for (let k = pagadasAntes(c) + 1; k <= c.plazoCuotas && saldo > 0; k++) {
     const fecha = fechaCuota(c, k);
+    let tramo: Tramo = { antes: 0, desde: fechaCuota(c, k - 1) };
     for (
       let ab = abonos[a];
       ab !== undefined && FechaLocal.comparar(ab.fecha, fecha) < 0;
       ab = abonos[++a]
     ) {
       const capital = Centavos.min(ab.capital, saldo);
+      tramo = tramoTrasAbono(tramo, saldo, ab.fecha);
       const fila: AbonoProyectado = {
         tipo: 'abono',
         pagoId: ab.id,
@@ -165,7 +215,7 @@ function proyectar(c: CondicionesModelo, pagos: readonly PagoPrestamo[]): FilaPr
       saldo = fila.saldoFinal;
     }
     if (saldo <= 0) break;
-    const { dias, interes, seguro, capital } = desglose(c, k, saldo);
+    const { dias, interes, seguro, capital } = desglose(c, k, saldo, tramo);
     const saldoFinal = Centavos.restar(saldo, capital);
     filas.push({
       tipo: 'cuota',
@@ -250,13 +300,42 @@ function estado(
   return pagado > 0 ? 'parcial' : 'pendiente';
 }
 
+/**
+ * [CH-310] Salida 7: el interés que corre desde el último corte hasta `fecha`, sobre el capital pendiente registrado y en
+ * proporción a los abonos de por medio (regla 5). El corte es la fecha de la última cuota pagada (regla 6), o la de la p₀ o F₀
+ * si no hay ninguna; si esa cuota se pagó antes de su fecha y `fecha` no la alcanza, no corre interés. El seguro no se devenga
+ * por día: no entra.
+ */
+function interesAlDia(
+  c: CondicionesModelo,
+  pagos: readonly PagoPrestamo[],
+  fecha: FechaLocal,
+  capitalPendiente: Centavos,
+): Centavos {
+  const cuotas = soloCuotas(proyectar(c, pagos));
+  const { porCuota } = asignar(cuotas, c, pagos);
+  const pagadas = cuotas.filter((q) =>
+    pagada(c, q, sumarDesgloses(porCuota.get(q.numero) ?? []).total),
+  );
+  const corte = fechaCuota(c, Math.max(pagadasAntes(c), ...pagadas.map((q) => q.numero)));
+  if (FechaLocal.comparar(corte, fecha) >= 0) return Centavos.cero;
+  const r = tramoRegistrado(capitalPendiente, corte, fecha, pagos, true);
+  return interesDe(c, r.tramo.antes + r.saldo * FechaLocal.diasEntre(r.tramo.desde, fecha));
+}
+
 export const bancoAgricola: ModeloCalculo = {
   proyectar,
-  /** Regla 8: con B = capital pendiente registrado y las fechas programadas F_{k−1} y F_k. */
-  desglosePropuesto: (c, numero, capitalPendiente) => {
-    const { interes, seguro, capital } = desglose(c, numero, capitalPendiente);
+  /**
+   * Regla 8: con B = capital pendiente registrado y las fechas programadas F_{k−1} y F_k. [CH-310] Con abonos registrados entre
+   * esas fechas, el interés es proporcional (regla 5): antes de cada abono, B más lo abonado desde entonces.
+   */
+  desglosePropuesto: (c, numero, capitalPendiente, pagos = []) => {
+    const desde = fechaCuota(c, numero - 1);
+    const r = tramoRegistrado(capitalPendiente, desde, fechaCuota(c, numero), pagos);
+    const { interes, seguro, capital } = desglose(c, numero, r.saldo, r.tramo);
     return { interes, seguro, capital };
   },
+  interesAlDia,
   emparejar: (c, pagos) => asignar(soloCuotas(proyectar(c, pagos)), c, pagos).emparejamientos,
   comparar: (c, pagos, hoy) => {
     const cuotas = soloCuotas(proyectar(c, pagos));

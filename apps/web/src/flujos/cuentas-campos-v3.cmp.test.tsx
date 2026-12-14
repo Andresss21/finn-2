@@ -29,9 +29,10 @@ import { FormularioCuentasPagar } from './cuentas-pagar/formulario';
 import { FormularioVerificarSaldo } from './cuentas-verificar-saldo/formulario';
 
 // `next/link` y `next/navigation` necesitan el enrutador de Next, y las acciones son del servidor: se simulan.
+const { reemplazar } = vi.hoisted(() => ({ reemplazar: vi.fn<(ruta: string) => void>() }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
-  useRouter: () => ({ replace: vi.fn(), back: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace: reemplazar, back: vi.fn(), push: vi.fn() }),
 }));
 vi.mock('next/link', async () => {
   const { createElement } = await import('react');
@@ -140,13 +141,13 @@ const ORIGENES = [
   { id: 'o1', nombre: 'Cuenta BAC', tarjeta: false },
   { id: 'o2', nombre: 'Ahorro', tarjeta: false },
 ];
-const cuota = () => (
+const cuota = (abono?: { fecha: string; liquidacion: Record<string, string> }) => (
   <FormularioCuentasCuota
-    modalidad="cuota"
+    modalidad={abono === undefined ? 'cuota' : 'abono'}
     prestamoId="p1"
     prestamoNombre="Préstamo carro"
     hoy={HOY}
-    fecha={HOY}
+    fecha={abono?.fecha ?? HOY}
     origenes={ORIGENES}
     categorias={[
       { id: 'c1', nombre: 'Carro', grupo: 'Deudas', disponible: 35000 as Centavos },
@@ -156,8 +157,13 @@ const cuota = () => (
     ]}
     capitalPendiente={500000 as Centavos}
     cuotaPactada="350.00"
-    tieneModelo={false}
+    tieneModelo={abono !== undefined}
     propuesta={undefined}
+    liquidacion={
+      abono === undefined
+        ? undefined
+        : (abono.liquidacion as { total: string; capital: string; interes: string; seguro: string })
+    }
     categoriaPropuesta="c1"
   />
 );
@@ -296,6 +302,53 @@ describe('PRU-CMP-CTA pantallas de Cuentas con los campos v3', () => {
     expect(filaDe(origen).textContent).toContain(tcu.elegirOrigen);
     await expect.poll(() => document.activeElement?.closest('[role=radiogroup]')).toBe(origen);
     expect(pagarCuotaPrestamo).not.toHaveBeenCalled();
+  });
+
+  it('PRU-CMP-CTA-873 [FT-54, CA-54.5] [CH-310] un abono que alcanza el capital pendiente se vuelve liquidación con la propuesta del servidor a la fecha elegida (hace 2 días, no hoy): total, capital e interés de esa fecha, «Guardar liquidación» envía una cuota, y cambiar la fecha relee la propuesta', async () => {
+    // El servidor calculó la liquidación al 03/02 (hoy es 05/02): $5,000.00 de capital y $16.44 de interés de esos días.
+    const liquidacion = { total: '5016.44', capital: '5000.00', interes: '16.44', seguro: '0.00' };
+    const nodo = await montar(cuota({ fecha: '2027-02-03', liquidacion }));
+    expect(de(nodo, tcu.fecha).value).toBe('03/02/2027');
+    expect(nodo.textContent).toContain(tcu.abonoNota('$0.00'));
+    expect(de(nodo, tcu.capital)).toBeUndefined();
+    expect(boton(nodo, tcu.guardarAbono)).toBeDefined();
+
+    // Un abono menor que el capital sigue siendo abono.
+    await escribir(de(nodo, tcu.total), '100');
+    expect(de(nodo, tcu.capital)).toBeUndefined();
+    // Al alcanzar el capital pendiente: la propuesta de la fecha elegida, editable.
+    await escribir(de(nodo, tcu.total), '5000');
+    await expect.poll(() => de(nodo, tcu.total).value).toBe('5,016.44');
+    expect(de(nodo, tcu.capital).value).toBe('5,000.00');
+    expect(de(nodo, tcu.interes).value).toBe('16.44');
+    expect(de(nodo, tcu.seguro).value).toBe('0.00');
+    expect(nodo.textContent).toContain(tcu.liquidarNota('$5,016.44', '$16.44'));
+    const guardar = () => boton(nodo, tcu.guardarLiquidacion);
+    expect(guardar()).toBeDefined();
+
+    // Se registra como cuota con capital e interés, a la fecha elegida.
+    vi.mocked(pagarCuotaPrestamo).mockImplementation(() => new Promise(() => undefined));
+    await userEvent.click(
+      segmentado(nodo, tcu.origen)?.querySelector('[role=radio]') as HTMLElement,
+    );
+    await expect.poll(() => guardar().getAttribute('aria-disabled')).toBeNull();
+    await tocar(guardar());
+    await expect.poll(() => vi.mocked(pagarCuotaPrestamo).mock.calls.length).toBeGreaterThan(0);
+    expect(vi.mocked(pagarCuotaPrestamo).mock.calls[0]?.[0]).toMatchObject({
+      modalidad: 'cuota',
+      fecha: '2027-02-03',
+      total: '5016.44',
+      capital: '5000.00',
+      interes: '16.44',
+      seguro: '0', // el texto normalizado de «0.00» (05 §5.2)
+    });
+
+    // Otra fecha relee la propuesta de esa fecha (el servidor recalcula el interés).
+    reemplazar.mockClear();
+    await escribir(de(nodo, tcu.fecha), '04022027');
+    await expect
+      .poll(() => reemplazar.mock.calls.at(-1)?.[0])
+      .toBe('/?modalidad=abono&fecha=2027-02-04');
   });
 
   it('PRU-CMP-CTA-864 [C-45, FT-30] CA-K3-4 y CA-K3-13: Pagar tarjeta lleva «Desde» en segmentado y el monto y la fecha en filas; sin cuenta elegida «Pagar» se ve apagado con el motivo, y la fecha pone las barras y marca la que no existe', async () => {
