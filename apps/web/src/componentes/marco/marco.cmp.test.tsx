@@ -116,7 +116,7 @@ describe('PRU-CMP-PWA', () => {
     expect(enlaceVolver(montar('/cuentas/nueva', '', <main />))).toBeNull();
   });
 
-  it('PRU-CMP-PWA-180 [CH-309] en teléfono, en una principal con «Más acciones» (Presupuesto, Cuentas) el título de la barra termina antes de Registrar: los tres puntos al final corren Registrar 48 px y el título reserva ese ancho', async () => {
+  it('PRU-CMP-PWA-180 [] en teléfono, en una principal con «Más acciones» (Presupuesto, Cuentas) el título de la barra termina antes de Registrar: los tres puntos al final corren Registrar 48 px y el título reserva ese ancho', async () => {
     await page.viewport(375, 812);
     try {
       for (const ruta of ['/presupuesto', '/cuentas']) {

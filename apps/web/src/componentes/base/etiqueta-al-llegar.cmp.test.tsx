@@ -109,7 +109,7 @@ describe('PRU-CMP-VAL-891 la etiqueta de resultado que llega con la URL', () => 
     expect(nodo.querySelector('[data-fila="Gimnasio"]')).not.toBeNull();
   });
 
-  it('PRU-CMP-VAL-891 [CH-309] cuando la llegada se va (reactivar la fila que volvió «Desactivada»), los hijos de la fila no se vuelven a montar: conservan su estado, como «Reactivaste Netflix.» y su «Desactivar»', () => {
+  it('PRU-CMP-VAL-891 [C-50] cuando la llegada se va (reactivar la fila que volvió «Desactivada»), los hijos de la fila no se vuelven a montar: conservan su estado, como «Reactivaste Netflix.» y su «Desactivar»', () => {
     function ConEstado() {
       const [toques, setToques] = useState(0);
       return (
