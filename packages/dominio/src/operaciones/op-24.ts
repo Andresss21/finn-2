@@ -60,11 +60,18 @@ export function desglosePropuesto(
     seguro: cero,
     numeroCuota: numeroCuota ?? null,
   };
-  const pagos = [...pagosDe(antes, prestamoId), pago];
+  const registrados = pagosDe(antes, prestamoId);
+  const pagos = [...registrados, pago];
   const n = bancoAgricola.emparejar(c, pagos).find((e) => e.pagoId === PROPUESTO)?.numero;
   const q = n == null ? undefined : amortizacionDe(antes, p)?.find((x) => x.numero === n);
   if (q === undefined) return null;
-  const d = bancoAgricola.desglosePropuesto(c, q.numero, capitalPendiente(h, prestamoId));
+  // [CH-310] con los pagos registrados: la cuota que sigue a un abono cobra el interés en proporción (regla 5)
+  const d = bancoAgricola.desglosePropuesto(
+    c,
+    q.numero,
+    capitalPendiente(h, prestamoId),
+    registrados,
+  );
   const total = Centavos.sumar(Centavos.sumar(d.capital, d.interes), d.seguro);
   return {
     desglosePropuesto: { ...d, total, numeroCuota: q.numero },

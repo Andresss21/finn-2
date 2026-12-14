@@ -75,6 +75,19 @@ export function pagosDe(i: Instantanea, cuentaId: Uuid): PagoPrestamo[] {
   });
 }
 
+/**
+ * [CH-310] Lo que se debe para liquidar el préstamo en `fecha` (Anexo A.1, salida 7): el capital pendiente registrado y el interés
+ * que corrió desde el último corte; el seguro no se devenga por día. Solo con modelo y con capital pendiente; es presentación
+ * y propuesta: no cambia hechos ni presupuesto.
+ */
+export function liquidacionAl(i: Instantanea, p: Prestamo, fecha: FechaLocal) {
+  const condiciones = condicionesDe(i.hechos, p);
+  const capital = i.cuentas.find((x) => x.cuentaId === p.cuentaId)?.saldo ?? Centavos.cero;
+  if (condiciones === null || capital <= 0) return null;
+  const interes = bancoAgricola.interesAlDia(condiciones, pagosDe(i, p.cuentaId), fecha, capital);
+  return { capital, interes, seguro: Centavos.cero, total: Centavos.sumar(capital, interes) };
+}
+
 /** Tabla de amortización con estado y lo pagado, o `null` si el préstamo no tiene modelo (Anexo A). */
 export function amortizacionDe(
   i: Instantanea,
@@ -344,6 +357,10 @@ export function detalleCuenta(i: Instantanea, cuentaId: Uuid, o: DetalleCuentaOp
               cuotasPagadasAlCrear: prestamo.cuotasPagadasAlCrear,
             },
             capitalPendiente: s.saldo,
+            // [CH-310] con modelo: capital pendiente + interés al día de hoy (solo presentación)
+            ...((l) => (l === null ? {} : { saldoParaLiquidar: l.total }))(
+              liquidacionAl(i, prestamo, i.hoy),
+            ),
             ...((q) => (q === undefined ? {} : { proximaCuota: q }))(proximaCuotaDe(i, prestamo)), // [CH-252]
             amortizacion:
               amortizacion?.map((q) => ({

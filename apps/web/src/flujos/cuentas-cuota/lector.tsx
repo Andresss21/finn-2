@@ -6,7 +6,7 @@ import { centavosATextoDecimal } from '../../formato';
 import { consultar } from '../../servidor/consultar';
 import { depsDeConsulta } from '../../servidor/consultas';
 import { aParametrosDeConsulta, type BusquedaDePagina } from '../../servidor/parametros';
-import { modalidadDe, type Propuesta } from './campos';
+import { modalidadDe, type Liquidacion, type Propuesta } from './campos';
 import { FormularioCuentasCuota } from './formulario';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,6 +59,16 @@ export async function LectorCuentasCuota({
           seguro: centavosATextoDecimal(p.seguro),
           numeroCuota: p.numeroCuota,
         };
+  const l = 'liquidacion' in c ? c.liquidacion : undefined; // [CH-310] solo en un abono con modelo
+  const liquidacion: Liquidacion | undefined =
+    l === undefined
+      ? undefined
+      : {
+          total: centavosATextoDecimal(l.total),
+          capital: centavosATextoDecimal(l.capital),
+          interes: centavosATextoDecimal(l.interes),
+          seguro: centavosATextoDecimal(l.seguro),
+        };
   const propuestaId = 'categoriaPropuesta' in c ? c.categoriaPropuesta.id : undefined;
   const categoriaPropuesta = categorias.some((x) => x.id === propuestaId) ? propuestaId : undefined;
   return (
@@ -74,6 +84,7 @@ export async function LectorCuentasCuota({
       cuotaPactada={centavosATextoDecimal(c.cuotaPactada)}
       tieneModelo={c.tieneModelo}
       propuesta={propuesta}
+      liquidacion={liquidacion}
       categoriaPropuesta={categoriaPropuesta}
     />
   );

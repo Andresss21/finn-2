@@ -86,12 +86,23 @@ export interface ComparacionCuota {
 export interface ModeloCalculo {
   /** Salida 1, con los abonos a capital registrados. */
   proyectar(c: CondicionesModelo, pagos: readonly PagoPrestamo[]): readonly FilaProyeccion[];
-  /** Salida 2: desglose propuesto de la cuota `numero` con el capital pendiente registrado. */
+  /**
+   * Salida 2: desglose propuesto de la cuota `numero` con el capital pendiente registrado; [CH-310] con los pagos registrados,
+   * el interés es proporcional a los abonos de su intervalo.
+   */
   desglosePropuesto(
     c: CondicionesModelo,
     numero: number,
     capitalPendiente: Centavos,
+    pagos?: readonly PagoPrestamo[],
   ): DesgloseCuota;
+  /** [CH-310] Salida 7: el interés acumulado desde el último corte hasta `fecha`, para liquidar el préstamo. */
+  interesAlDia(
+    c: CondicionesModelo,
+    pagos: readonly PagoPrestamo[],
+    fecha: FechaLocal,
+    capitalPendiente: Centavos,
+  ): Centavos;
   /** Salida 3, una por cuota real, en el orden en que se procesan. */
   emparejar(c: CondicionesModelo, pagos: readonly PagoPrestamo[]): readonly Emparejamiento[];
   /** Salidas 4 y 5; `hoy` es una entrada externa (01 §0.4). */

@@ -22,6 +22,10 @@ const RESERVAR =
 const ENLACE =
   'inline-flex min-h-11 items-center font-bold text-enlace focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco';
 
+// [CH-310] «Abonar a capital»: el enlace de `ENLACE`, a la izquierda bajo la fila de «Pagar».
+const ABONAR =
+  'inline-flex min-h-11 items-center self-start font-bold text-enlace focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco';
+
 const m = (c: Centavos) => <Monto centavos={c} rol="cuerpo" />;
 /** «25/10» de una fecha `AAAA-MM-DD` del DTO. */
 const diaMes = (fecha: string): string => `${fecha.slice(8)}/${fecha.slice(5, 7)}`;
@@ -192,6 +196,10 @@ export function ProximaCuota({
           {cuentaDetalle.acciones.pagar}
         </EnlaceFinn>
       </div>
+      {/* [CH-310] Abonar a capital: secundaria, junto a «Pagar», como enlace (el diseño no tiene otra acción en el bloque) */}
+      <EnlaceFinn href={`/cuentas/${cuentaId}/cuota?modalidad=abono`} className={ABONAR}>
+        {cuentaDetalle.acciones.abonar}
+      </EnlaceFinn>
       {tabla === null ? null : (
         <p className="text-cuerpo-pequeno">
           {t.cuotasPagadas(
@@ -233,6 +241,10 @@ export function BloquePrestamo({
               [t.contraparte, c.contraparte],
               [t.montoOriginal, m(c.montoOriginal)],
               [t.capitalPendiente, m(prestamo.capitalPendiente)],
+              // [CH-310] con modelo: capital pendiente + interés al día de hoy, tal como lo trae el DTO
+              ...(prestamo.saldoParaLiquidar === undefined
+                ? []
+                : [[t.paraLiquidarHoy, m(prestamo.saldoParaLiquidar)] as const]),
               [t.cuotaPactada, m(c.cuotaPactada)],
               [t.plazo, t.plazoValor(c.plazoCuotas)],
               [t.interesPagado, m(prestamo.costoFinanciero.interes)],

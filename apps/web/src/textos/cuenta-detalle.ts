@@ -19,6 +19,7 @@ export const cuentaDetalle = {
     condiciones: 'Condiciones',
     pagar: 'Pagar',
     cuota: 'Cuota',
+    abonar: 'Abonar a capital', // [CH-310]
     conciliar: 'Conciliar',
     verificarSaldo: 'Verificar saldo',
     registrar: 'Registrar',
@@ -144,6 +145,7 @@ export const cuentaDetalle = {
     titulo: 'Préstamo',
     contraparte: 'Contraparte',
     capitalPendiente: 'Capital pendiente',
+    paraLiquidarHoy: 'Para liquidar hoy', // [CH-310] capital pendiente + interés al día
     cuotaPactada: 'Cuota pactada',
     plazo: 'Plazo',
     plazoValor: (n: number) => `${n} cuotas`,

@@ -669,6 +669,52 @@ describe('PRU-CMP-CTA-260 detalle de cuenta portado del export (CH-142)', () => 
     expect(vieja.querySelector('[data-bloque="proxima-cuota"]')).toBeNull();
   });
 
+  it('PRU-CMP-CTA-872 [Q-detalleCuenta, FT-54] [CH-310] el préstamo ofrece «Abonar a capital» junto a Pagar, al flujo del abono, y con modelo muestra «Para liquidar hoy» tal como lo trae el DTO; sin ese dato no hay fila', () => {
+    const prestamo = {
+      condiciones: {
+        contraparte: 'Banco',
+        montoOriginal: 600000,
+        cuotaPactada: 21000,
+        plazoCuotas: 36,
+        cuotasPagadasAlCrear: 0,
+      },
+      capitalPendiente: 393462,
+      saldoParaLiquidar: 393907,
+      comparacion: null,
+      costoFinanciero: { interes: 0, seguro: 0 },
+      amortizacion: null,
+      proximaCuota: { numero: 7, fecha: '2026-12-08', monto: 21000 },
+    };
+    const raiz = mostrar(dto({ cuenta: cuentaDe('prestamo'), prestamo }));
+    const proxima = raiz.querySelector('[data-bloque="proxima-cuota"]');
+    expect(
+      [...(proxima?.querySelectorAll('a') ?? [])].map((a) => [
+        a.textContent,
+        a.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['Pagar', '/cuentas/k/cuota'],
+      ['Abonar a capital', '/cuentas/k/cuota?modalidad=abono'],
+    ]);
+    const filas = [...raiz.querySelectorAll('[data-bloque="prestamo"] dl > div')].map(
+      (d) => d.textContent,
+    );
+    const valor = (rotulo: string) => filas.find((x) => x.startsWith(rotulo))?.slice(rotulo.length);
+    expect(valor('Capital pendiente')).toContain('3,934.62');
+    expect(valor('Para liquidar hoy')).toContain('3,939.07');
+    // Va justo después del capital pendiente.
+    expect(filas.indexOf(filas.find((x) => x.startsWith('Para liquidar hoy')) ?? '')).toBe(
+      filas.findIndex((x) => x.startsWith('Capital pendiente')) + 1,
+    );
+    const sinModelo = mostrar(
+      dto({
+        cuenta: cuentaDe('prestamo'),
+        prestamo: { ...prestamo, saldoParaLiquidar: undefined },
+      }),
+    );
+    expect(sinModelo.textContent).not.toContain('Para liquidar hoy');
+  });
+
   it('PRU-CMP-CTA-810 [Q-detalleCuenta] un préstamo creado con 6 de 18 cuotas pagadas cuenta esas 6 aunque la tabla arranque en la 7 (CH-261, P13)', () => {
     const prestamo = {
       condiciones: {

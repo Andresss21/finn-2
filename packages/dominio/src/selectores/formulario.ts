@@ -28,7 +28,7 @@ import type { FechaLocal } from '../valores/fecha-local';
 import { filaDe } from './actividad';
 import { type DatosDeBandeja, movimientoDeBandeja, origenPropuestoPagoTarjeta } from './bandeja';
 import { nombres, type Ref, sobregiroDe } from './comunes';
-import type { Auxiliares } from './detalle-cuenta';
+import { liquidacionAl, type Auxiliares } from './detalle-cuenta';
 import { type DatosDeOrigen, detalleTransaccion } from './detalle-transaccion';
 import { porOrden } from './estructura';
 import { metas } from './metas';
@@ -377,6 +377,8 @@ function contextoCuotaPrestamo(
   // Anexo A.2 puntos 7 y 8: la cuota emparejada con un pago en `fecha ?? hoy`
   const propuesta =
     p.modalidad === 'cuota' ? desglosePropuesto(i, p.prestamoId, p.fecha ?? i.hoy) : null;
+  // [CH-310] En un abono, lo que se debe para liquidar en `fecha ?? hoy`: si el abono alcanza el capital, se registra como cuota.
+  const liquidacion = p.modalidad === 'abono' ? liquidacionAl(i, pr, p.fecha ?? i.hoy) : null;
   const categoria = categoriaUltimaCuota(i, p.prestamoId);
   return {
     prestamo: n.cuenta(p.prestamoId),
@@ -384,6 +386,7 @@ function contextoCuotaPrestamo(
     cuotaPactada: pr.cuotaPactada,
     tieneModelo: pr.modeloCalculo !== null,
     ...propuesta,
+    ...(liquidacion === null ? {} : { liquidacion }),
     ...(categoria === undefined ? {} : { categoriaPropuesta: categoria }),
   };
 }
