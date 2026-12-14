@@ -20,7 +20,7 @@ import {
   PaginaFlujoDeRuta,
   SuperpuestoDeRuta,
 } from '../../componentes/navegacion/flujo-de-ruta';
-import { centavosATextoDecimal, formatearMonto } from '../../formato';
+import { centavosATextoDecimal, completarDecimales, formatearMonto } from '../../formato';
 import { useGuardarV3 } from '../../formularios/guardar-v3';
 import { esMontoPositivo, normalizarMontoEscrito } from '../../formularios/normalizar-monto';
 import { useFormularioFinn } from '../../formularios/use-formulario-finn';
@@ -136,7 +136,14 @@ function Cuerpo({ p, asignados, inicial, alUsarActuales }: PropsCuerpo) {
   const rechazo = vista.rechazos?.[0];
   // D-6: la previsualización se pide con lo elegido apenas el formulario es válido y cada vez que cambia. Si hay una llamada en
   // vuelo se espera a que termine: `useOperacion` ignora el doble envío (FE-12).
-  const clave = JSON.stringify([c.origenId, c.destinoId, c.monto]);
+  // [CH-308] La clave es el monto que se envía con los decimales completos: al tocar «Mover», salir del monto lo completa
+  // («600» → «600.00», CAMPOS-V3 §5) y eso no es otro monto; si volviera a pedir el impacto, el toque se perdía.
+  const normal = normalizarMontoEscrito(c.monto);
+  const clave = JSON.stringify([
+    c.origenId,
+    c.destinoId,
+    normal.estado === 'valido' ? completarDecimales(normal.texto) : c.monto,
+  ]);
   const valido = CONTRATO.safeParse(c).success;
   const pedida = useRef<string | null>(null);
   const [confirmo, setConfirmo] = useState(false);
