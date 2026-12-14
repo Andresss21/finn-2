@@ -4,6 +4,7 @@
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
+import { anuncio } from '../../ayudas/etiqueta.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { generarTokenWebhook } from '../../ayudas/webhook.ts';
 import { bandeja as t } from '../../../src/textos/bandeja.ts';
@@ -171,7 +172,8 @@ test.describe('PRU-E2E-BAND', () => {
       .filter({ hasText: '$13.00' })
       .getByRole('button', { name: /^Aprobar/ })
       .click();
-    await expect(otra.getByTestId('resultado')).toBeVisible();
+    // [CH-307] C-50 (CH-281): aprobar una fila deja la etiqueta de resultado y su frase en la región de la Bandeja
+    await expect(anuncio(otra, 'bandeja')).toContainText(t.aprobado('Super', '$13.00'));
     await otra.close();
 
     await aprobarTodos(page, 3).click();

@@ -210,7 +210,8 @@ test.describe('PRU-E2E-TX eventos de una compra', () => {
     await devolver(page, '40', ['$40.00']);
 
     await abrirCategoria(page, 'Super');
-    const dias = page.locator('[data-calendario] button[data-dia]');
+    // [CH-307] C-52 §7 (CH-294): el calendario dibuja todos los días del período; los que tienen gasto llevan `data-intensidad`
+    const dias = page.locator('[data-calendario] button[data-dia][data-intensidad]');
     await expect(dias).toHaveCount(2);
     await expect(dias.nth(0)).toHaveAttribute('data-intensidad', '5000');
     await expect(dias.nth(1)).toHaveAttribute('data-intensidad', '10000');
@@ -232,8 +233,12 @@ test.describe('PRU-E2E-TX eventos de una compra', () => {
     await devolver(page, '20', ['$20.00']);
 
     await abrirCategoria(page, 'Super');
+    // [CH-307] C-52 §7 (CH-294): todos los días del período están, y ninguno con un punto de gasto distinto de 0
     const dias = page.locator('[data-calendario] button[data-dia]');
-    for (const dia of await dias.all()) await expect(dia).toHaveAttribute('data-intensidad', '0');
+    await expect(dias.first()).toBeVisible();
+    await expect(
+      page.locator('[data-calendario] button[data-intensidad]:not([data-intensidad="0"])'),
+    ).toHaveCount(0);
   });
 
   test('PRU-E2E-TX-504 [CA-19.2, ESC-44, AV-14] con Gimnasio archivada, al registrar la devolución de $25.00 de la compra del 2 de febrero Gimnasio queda con $25.00 y AV-14 aparece en Presupuesto y en Inicio', async ({
@@ -258,11 +263,13 @@ test.describe('PRU-E2E-TX eventos de una compra', () => {
     await preparar(CAFES, '2027-03-05');
     await devolver(page, '3', ['$4.50']);
 
-    await abrir(page, '/actividad');
+    // [CH-305] El filtro de categoría es una fila v3 sin `<option>` (C-45): el id sale de la fila de Cafés en Presupuesto
+    await abrir(page, '/presupuesto');
     const cafes = await page
-      .getByLabel('Categoría')
-      .locator('option', { hasText: 'Cafés' })
-      .getAttribute('value');
+      .locator('[data-fila-categoria]')
+      .filter({ has: page.getByText('Cafés', { exact: true }) })
+      .first()
+      .getAttribute('data-fila-categoria');
     expect(cafes).not.toBeNull();
     await abrir(
       page,

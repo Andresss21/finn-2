@@ -5,13 +5,15 @@
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
-import { esperarMonto } from '../../ayudas/montos.ts';
+import { esperarMonto, montoV3 } from '../../ayudas/montos.ts';
+import { elegidaEn, elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { revisarTactil } from '../../ayudas/tactil.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { categoriaPago } from '../../../src/textos/categoria-pago.ts';
 import { cuentasPagar as t } from '../../../src/textos/cuentas-pagar.ts';
 import { inicio as ti } from '../../../src/textos/inicio.ts';
 import { impactoLineas } from '../../../src/textos/formularios.ts';
+import { navegacion } from '../../../src/textos/navegacion.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import type { Page } from '@playwright/test';
 
@@ -74,21 +76,8 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
 const pagar = (page: Page) => page.getByRole('button', { name: /^Pagar \$/ });
-/** [C-45] Una selección v3 (CAMPOS-V3 §6): segmentado con 3 opciones o menos; con más, la lista propia de Finn. */
-async function elegirV3(page: Page, etiqueta: string, nombre: string): Promise<void> {
-  const grupo = page.getByRole('radiogroup', { name: etiqueta, exact: true });
-  if ((await grupo.count()) > 0) {
-    await grupo.getByRole('radio', { name: nombre, exact: true }).click();
-    return;
-  }
-  await page
-    .locator('.campo-fila')
-    .filter({ has: page.getByText(etiqueta, { exact: true }) })
-    .locator('[aria-haspopup=listbox]')
-    .click();
-  await page.getByRole('option').filter({ hasText: nombre }).first().click();
-}
-const desde = (page: Page, nombre: string) => elegirV3(page, t.desde, nombre);
+/** [C-45, CH-305] «Desde» es una selección v3 (CAMPOS-V3 §6): segmentado con 3 opciones o menos; con más, la lista propia. */
+const desde = (page: Page, nombre: string) => elegirOpcion(page, t.desde, nombre);
 /** Una fila del desglose: su etiqueta y el monto que dibuja. */
 const fila = (page: Page, etiqueta: string) =>
   page.getByRole('term').filter({ hasText: etiqueta }).locator('xpath=..');
@@ -104,7 +93,9 @@ test.describe('PRU-E2E-CTA', () => {
     await preparar('2027-02-19', ESC08_PASO1);
     await abrir(page, TARJETA);
     await desde(page, 'Ahorro');
-    await page.keyboard.press('Tab'); // el primer Tab muestra «Saltar al contenido» (11.2): se mide ya visible
+    // [CH-307] Elegir en el segmentado deja el foco en su radio y el Tab no llega a «Saltar al contenido», que sin foco no se ve
+    // (11.2): se le da el foco para medirlo visible, como PRU-E2E-PWA-007
+    await page.getByRole('link', { name: navegacion.saltar }).focus();
     await revisarTactil(page);
     await expect(page.getByText(t.deuda('$300.00'))).toBeVisible();
     await expect(fila(page, t.deudaAnterior('15/02'))).toContainText('$200.00');
@@ -181,7 +172,7 @@ test.describe('PRU-E2E-CTA', () => {
     await expect(page.getByText(t.avisos['AV-10']('$30.00', 'T'))).toBeVisible();
     await expect(page.getByText(t.saldoAFavor('$30.00', 'T'))).toBeVisible();
     await page.getByRole('button', { name: t.volverAEditar }).click();
-    await expect(campo(page, t.monto)).toHaveValue('130');
+    await expect(campo(page, t.monto)).toHaveValue(montoV3('130'));
   });
 
   test('PRU-E2E-CTA-254 [CA-30.5, CB-01, AV-10] una tarjeta sin deuda acepta un pago de $20.00 con el aviso de $20.00 de más y «quedará saldo a favor de $20.00»', async ({
@@ -246,10 +237,8 @@ test.describe('PRU-E2E-CTA', () => {
       { op: 'OP-23', origen: 'Ahorro', tarjeta: 'T', monto: 40 },
     ]);
     await abrir(page, id(4));
-    await expect(campo(page, t.desde).locator('option:checked')).toHaveText('Ahorro');
-    await expect(campo(page, t.desde).locator('xpath=..')).toContainText(
-      t.saldoPreseleccionada('$460.00'),
-    );
+    // [CH-305] Con dos cuentas de efectivo «Desde» es un segmentado (CAMPOS-V3 §6, CH-271): marca la elegida y no dibuja el saldo
+    await expect(elegidaEn(page, t.desde)).toHaveText('Ahorro');
   });
 
   test('PRU-E2E-CTA-257 [CA-08.7, AV-08] con $30.00 reservados de más en Pago T, pagar la deuda completa por el flujo deja la reserva excedente y Inicio la ofrece: la propuesta sube Listo para asignar $30.00 y «Deshacer» lo vuelve atrás', async ({

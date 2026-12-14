@@ -5,7 +5,7 @@
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
-import { esperarMonto } from '../../ayudas/montos.ts';
+import { esperarMonto, montoV3 } from '../../ayudas/montos.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { cuentasCondiciones as t } from '../../../src/textos/cuentas-condiciones.ts';
 import { cuentasCuota } from '../../../src/textos/cuentas-cuota.ts';
@@ -60,7 +60,7 @@ const n = t.comunes;
 /** Las condiciones del ejemplo de A.2: 12 %, seguro de $5.00 y el modelo de Banco Agrícola (el resto ya está en el préstamo). */
 async function cargarCondiciones(page: Page): Promise<void> {
   await abrir(page, `/cuentas/${PRESTAMO}/condiciones`);
-  await expect(campo(page, n.montoOriginal)).toHaveValue('10000.00');
+  await expect(campo(page, n.montoOriginal)).toHaveValue(montoV3('10000.00')); // [CH-305] con la máscara v3
   await campo(page, n.tasaAnual).fill('12');
   await campo(page, t.seguroPrimerMes).fill('5');
   await page

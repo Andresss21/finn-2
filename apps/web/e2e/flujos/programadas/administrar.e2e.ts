@@ -191,7 +191,8 @@ test.describe('PRU-E2E-PROG administrar programadas', () => {
       '2027-02-10',
     );
     await abrir(page, '/programadas/nueva');
-    await page.getByRole('radio', { name: 'Cuota' }).click();
+    // [CH-305] Exacto: la categoría «Cuotas» también es un radio del segmentado v3
+    await page.getByRole('radio', { name: 'Cuota', exact: true }).click();
     await elegirEnFila(page, 'Cuenta', 'Ahorro');
     await elegirEnFila(page, 'Cuenta de destino', 'Préstamo');
     await page.getByLabel('Comercio', { exact: true }).fill('Cuota del préstamo');
@@ -257,7 +258,11 @@ test.describe('PRU-E2E-PROG administrar programadas', () => {
     await page.getByRole('link', { name: 'Archivar', exact: true }).click();
     // E4-24 (manda sobre el dibujo de FT-19): la decisión viene elegida («Desactivarla»); `programada_sin_decision` (CA-19.5) sigue
     // siendo la defensa del servidor (PRU-INT-CATEG-112). Sin tocar «Archivar» nada cambia
-    await expect(page.getByLabel(/Programada Gimnasio/)).toHaveValue('desactivar');
+    await expect(
+      page
+        .getByRole('radiogroup', { name: /Programada Gimnasio/ })
+        .getByRole('radio', { name: 'Desactivarla' }),
+    ).toBeChecked();
     await expect(page).toHaveURL(/\/archivar/);
 
     await abrir(page, '/programadas');

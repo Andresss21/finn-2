@@ -4,16 +4,18 @@
 // dígitos de Visa Oro, para que el SMS la encuentre. Los números los pone el motor (PF-3). Huecos del plan: (1) el paso 1 usa el
 // token de FT-03 generado en Ajustes (06 no lo nombra en 4.2); (2) [CH-215] el paso 6 se recorre en Inicio, que
 // asigna de un toque con el mismo componente del reporte de ritmo (FT-62); (3) el paso 7 dice
-// «en efectivo», pero A.7 no tiene cuenta de efectivo: se usa Cuenta corriente; (4) el push (paso 1) se comprueba por su
-// notificación en el centro, no por la entrega real (CA-70.7, lista manual).
+// «en efectivo», pero A.7 no tiene cuenta de efectivo: se usa Cuenta corriente; (4) [CH-298] el push (paso 1) no se ve en el
+// centro, que no lista los avisos de SMS: lo prueban la integración y la lista manual (CA-70.7).
 import { expect, test } from '../configuracion/semilla.ts';
 import { entrarAal2 } from '../ayudas/sesion.ts';
 import { anuncio } from '../ayudas/etiqueta.ts';
 import { esperarContenido, esperarHidratacion } from '../ayudas/esperas.ts';
 import { esperarMonto } from '../ayudas/montos.ts';
+import { elegirOpcion } from '../ayudas/seleccion-nativa.ts';
 import { alinearRelojes } from '../../../../tools/pruebas/e2e/reloj.ts';
 import { generarTokenWebhook } from '../ayudas/webhook.ts';
 import { bandeja as t } from '../../src/textos/bandeja.ts';
+import { base } from '../../src/textos/base.ts';
 import { cuentas } from '../../src/textos/cuentas.ts';
 import { inicio as ti } from '../../src/textos/inicio.ts';
 import { reportes as tr } from '../../src/textos/reportes.ts';
@@ -141,19 +143,18 @@ test.describe('PRU-E2E-BAND recorrido 4.2 un día típico', () => {
     await expect(fila(page, 'SUPER SELECTOS')).toContainText(
       `→ Supermercado (${cuentas.bandeja.porRegla})`,
     );
+    // [CH-307] CH-298: el centro ya no lista los avisos de SMS (están en la Bandeja); el push se sigue registrando y lo prueban
+    // PRU-INT-NOTIF-105 y PRU-MAN-NOTIF-001. Abrir el aviso y dejarlo leído (CA-69.2) lo cubre PRU-E2E-NOTIF-111.
     await abrir(page, '/notificaciones');
-    const aviso = page.locator('[data-notificacion]').filter({ hasText: 'SUPER SELECTOS' });
-    await expect(aviso).toHaveCount(1);
-    await expect(aviso).toContainText('$35.00');
-
-    // Paso 2: tocar la notificación abre el movimiento y la deja leída (CA-69.2)
-    await aviso.getByRole('link').first().click();
-    await expect(page).toHaveURL(/\/bandeja\/[0-9a-f-]+/);
-    await esperarContenido(page);
-    await abrir(page, '/notificaciones?no-leidas=1');
     await expect(
       page.locator('[data-notificacion]').filter({ hasText: 'SUPER SELECTOS' }),
     ).toHaveCount(0);
+
+    // Paso 2: el movimiento se abre desde su fila de la Bandeja
+    await abrir(page, '/bandeja');
+    await fila(page, 'SUPER SELECTOS').getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/bandeja\/[0-9a-f-]+/);
+    await esperarContenido(page);
 
     // Paso 3: «Aprobar» desde la lista: «Aprobado: … · Supermercado», sin «Deshacer» (CA-35.1)
     await abrir(page, '/bandeja');
@@ -210,24 +211,17 @@ test.describe('PRU-E2E-BAND recorrido 4.2 un día típico', () => {
     const enCaminoAntes = await enCamino();
 
     // Paso 7: un almuerzo de $8.50, mitad por cobrar a Carlos: $4.25 en camino (CA-21.3 con estos montos)
+    // [CH-307] Registrar gasto con C-49 (CH-276, CH-277): «Con alguien» con Carlos nuevo, en partes iguales (Vos $4.25 y Carlos
+    // $4.25, C-45 §10), y tu parte en Restaurantes con «Una»
     await abrir(page, '/registrar/gasto');
-    const elegir = async (etiqueta: string, nombre: string): Promise<void> => {
-      const control = campo(page, etiqueta);
-      await expect
-        .poll(() =>
-          control.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps$'))),
-        )
-        .toBe(true);
-      await control.selectOption({ label: nombre });
-    };
-    await elegir(g.cuenta, 'Cuenta corriente');
-    await campo(page, g.total).fill('8.50');
-    await campo(page, g.montoDeParte('1')).fill('4.25');
-    await elegir(g.categoriaDeParte('1'), 'Restaurantes');
-    await page.getByRole('button', { name: g.agregarLinea }).click();
-    await campo(page, g.montoDeParte('2')).fill('4.25');
-    await elegir(g.categoriaDeParte('2'), g.porCobrarA(g.otraPersona));
-    await campo(page, g.deudorNuevoDeParte('2')).fill('Carlos');
+    await elegirOpcion(page, g.cuentaV3, 'Cuenta corriente');
+    await campo(page, g.totalV3).fill('8.50');
+    await page.getByRole('radio', { name: g.conAlguien }).click();
+    await page.getByRole('button', { name: base.otraPersona }).click();
+    await campo(page, base.nombreDeLaPersona).fill('Carlos');
+    await page.getByRole('button', { name: base.agregar }).click();
+    await elegirOpcion(page, g.categoria, 'Restaurantes');
+    await expect(page.locator('.reparto-resumen')).toHaveText(g.repartido('$8.50', '$8.50'));
     await page.getByRole('button', { name: /^Guardar/ }).click();
     await expect(page.getByRole('heading', { name: g.listo })).toBeVisible();
     await abrir(page, '/presupuesto');
