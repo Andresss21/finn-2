@@ -5,7 +5,7 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
 import { anuncio } from '../../ayudas/etiqueta.ts';
-import { esperarMonto } from '../../ayudas/montos.ts';
+import { esperarMonto, montoV3 } from '../../ayudas/montos.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import type { Page } from '@playwright/test';
@@ -118,7 +118,7 @@ test.describe('PRU-E2E-META flujo de una meta', () => {
     await page.getByLabel('Monto de la meta').fill('300');
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
     await page.getByRole('button', { name: 'Usar el valor actual' }).click();
-    await expect(page.getByLabel('Monto de la meta')).toHaveValue('300');
+    await expect(page.getByLabel('Monto de la meta')).toHaveValue(montoV3('300')); // [CH-305] máscara v3
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
 
     await expect(page).toHaveURL(/\/metas\?resultado=ajustada%3A/);

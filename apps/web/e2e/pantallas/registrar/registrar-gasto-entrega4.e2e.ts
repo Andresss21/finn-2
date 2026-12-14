@@ -4,7 +4,9 @@
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarHidratacion } from '../../ayudas/esperas.ts';
+import { elegirOpcion, opcionDeLista } from '../../ayudas/seleccion-nativa.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
+import { base } from '../../../src/textos/base.ts';
 import { formularios } from '../../../src/textos/formularios.ts';
 import { registrarGasto as t } from '../../../src/textos/registrar-gasto.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
@@ -35,16 +37,6 @@ async function preparar(): Promise<void> {
 }
 
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
-const elegir = async (page: Page, etiqueta: string, nombre: string): Promise<void> => {
-  const control = campo(page, etiqueta);
-  // React pone el valor del estado al hidratar el control: un cambio hecho antes se perdería
-  await expect
-    .poll(() =>
-      control.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps$'))),
-    )
-    .toBe(true);
-  await control.selectOption({ label: nombre });
-};
 const guardar = (page: Page) => page.getByRole('button', { name: /^Guardar/ });
 
 test.describe('PRU-E2E-TX registrar gasto de la entrega 4', () => {
@@ -58,20 +50,22 @@ test.describe('PRU-E2E-TX registrar gasto de la entrega 4', () => {
     await preparar();
     await page.goto('/registrar/gasto');
     await esperarHidratacion(page);
-    await elegir(page, t.cuenta, 'T');
-    await campo(page, t.total).fill('150');
+    // [CH-305] Los campos v3 (C-45 §4.8, C-49): Carlos es una persona nueva de «Con alguien» con $30.00, y tu parte va en
+    // «Varias», Super como «Lo que queda» y Mascota con $20.00. Siguen siendo tres líneas.
+    await elegirOpcion(page, t.cuentaV3, 'T');
+    await campo(page, t.totalV3).fill('150');
     await campo(page, t.comercio).fill('PRICESMART');
-    await campo(page, t.montoDeParte('1')).fill('100');
-    await elegir(page, t.categoriaDeParte('1'), 'Super');
-    await page.getByRole('button', { name: t.agregarLinea }).click();
-    await campo(page, t.montoDeParte('2')).fill('20');
-    await elegir(page, t.categoriaDeParte('2'), 'Mascota');
-    await page.getByRole('button', { name: t.agregarLinea }).click();
-    await campo(page, t.montoDeParte('3')).fill('30');
-    await elegir(page, t.categoriaDeParte('3'), t.porCobrarA(t.otraPersona));
-    // «Otra persona» abre debajo de la línea el nombre, con la nota de que se agrega a Por cobrar (E3-19)
-    await expect(page.getByText(t.deudorNuevoNota)).toBeVisible();
-    await campo(page, t.deudorNuevoDeParte('3')).fill('Carlos');
+    await page.getByRole('radio', { name: t.conAlguien }).click();
+    await page.getByRole('button', { name: base.otraPersona }).click();
+    await campo(page, base.nombreDeLaPersona).fill('Carlos');
+    await page.getByRole('button', { name: base.agregar }).click();
+    await elegirOpcion(page, t.comoRepartirPersonas, t.montos);
+    await campo(page, t.tuParte).fill('120');
+    await campo(page, t.montoDe('Carlos')).fill('30');
+    await elegirOpcion(page, t.categoria, 'Super');
+    await elegirOpcion(page, t.cuantasCategorias, t.varias);
+    await opcionDeLista(page, 'Mascota').click();
+    await campo(page, t.montoPara('Mascota')).fill('20');
     await guardar(page).click();
 
     await expect(page.getByRole('heading', { name: t.listo })).toBeVisible();
@@ -95,8 +89,8 @@ test.describe('PRU-E2E-TX registrar gasto de la entrega 4', () => {
     await preparar();
     await page.goto('/registrar/gasto');
     await esperarHidratacion(page);
-    await elegir(page, t.cuenta, 'T');
-    await campo(page, t.total).fill('150');
+    await elegirOpcion(page, t.cuentaV3, 'T');
+    await campo(page, t.totalV3).fill('150');
     await campo(page, t.comercio).fill('PriceSmart');
     // el borrador se escribe 500 ms después del último cambio
     await expect
@@ -116,7 +110,7 @@ test.describe('PRU-E2E-TX registrar gasto de la entrega 4', () => {
     const caja = await descartar.boundingBox();
     expect(caja?.height).toBeGreaterThanOrEqual(44);
     await descartar.click();
-    await expect(campo(page, t.total)).toHaveValue('');
+    await expect(campo(page, t.totalV3)).toHaveValue('');
     await expect(page.getByText(formularios.borradorRecuperado)).toHaveCount(0);
   });
 });

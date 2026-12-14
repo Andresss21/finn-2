@@ -137,7 +137,7 @@ test.describe('PRU-E2E-BAND', () => {
     await expect(page.getByRole('heading', { level: 1, name: t.revisar.titulo })).toBeVisible();
     await expect(page.locator('main[data-pagina-flujo]').getByText(/Super/).first()).toBeVisible();
 
-    await elegirOpcion(page, g.categoriaDeParte('1'), 'Super');
+    await elegirOpcion(page, g.categoria, 'Super');
     await page.getByRole('button', { name: t.revisar.aprobar }).click();
 
     await expect(page.getByRole('heading', { name: t.revisar.revisarImpacto })).toBeVisible();
@@ -164,11 +164,11 @@ test.describe('PRU-E2E-BAND', () => {
     await fila(page).getByRole('link').click();
     await expect(page.getByRole('heading', { level: 1, name: t.revisar.titulo })).toBeVisible();
 
-    await page.getByRole('button', { name: t.revisar.aprobar }).click();
+    // [CH-305] Sin categoría, «Aprobar» se ve apagado (`aria-disabled`, C-45 §11) y sigue tocable: el clic se fuerza, no se envía
+    // y la categoría queda marcada (C-49 §3)
+    await page.getByRole('button', { name: t.revisar.aprobar }).click({ force: true });
 
-    await expect(
-      page.getByText('Cada parte necesita una categoría o un por cobrar.'),
-    ).toBeVisible();
+    await expect(page.getByText(g.elegiCategoria, { exact: true })).toBeVisible();
     await abrirBandeja(page);
     await expect(fila(page)).toHaveCount(1);
     await expect(fila(page)).toHaveAttribute('data-vista', 'falta');

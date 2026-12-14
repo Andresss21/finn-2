@@ -6,6 +6,7 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarHidratacion } from '../../ayudas/esperas.ts';
 import { revisarTactil } from '../../ayudas/tactil.ts';
+import { elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { estados } from '../../../src/textos/estados.ts';
 import { registrarTipo as t } from '../../../src/textos/registrar-tipo.ts';
@@ -34,6 +35,8 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
 const cuenta = (page: Page, grupo: string, nombre: string) =>
   page.getByRole('radiogroup', { name: grupo }).getByRole('radio', { name: nombre });
+/** [CH-307] Un campo opcional lleva «Opcional» dentro de su `<label>` (CAMPOS-V3 §3): se busca por el rótulo sin `exact`. */
+const opcional = (page: Page, etiqueta: string) => page.getByLabel(etiqueta);
 
 test.describe('PRU-E2E-TX', () => {
   test.beforeEach(async ({ context, baseURL }) => {
@@ -53,7 +56,7 @@ test.describe('PRU-E2E-TX', () => {
     await expect(campo(page, t.fecha)).toHaveValue('05/02/2027');
     await cuenta(page, t.cuentaIngreso, 'Ahorro').click();
     await campo(page, t.total).fill('1000');
-    await campo(page, t.descripcion).fill('Salario');
+    await opcional(page, t.descripcion).fill('Salario');
     await page.getByRole('button', { name: t.guardarIngreso }).click();
     await expect(page.getByRole('heading', { name: t.listoIngreso })).toBeVisible();
     await expect(page.getByTestId('resultado')).toHaveText(
@@ -68,7 +71,8 @@ test.describe('PRU-E2E-TX', () => {
     await preparar('2027-03-05', [{ op: 'OP-01', cuenta: 'Ahorro', saldo: 100 }]);
     // [CH-260] El período cerrado se abre con `?periodo=` (el que empieza el 21 de enero).
     await abrir(page, '/registrar/ingreso?periodo=2027-01-21');
-    await cuenta(page, t.cuentaIngreso, 'Ahorro').click();
+    // [CH-307] Con una sola cuenta la selección es la lista, sin preelegir (CH-284)
+    await elegirOpcion(page, t.cuentaIngreso, 'Ahorro');
     await campo(page, t.fecha).fill('2027-01-25');
     await campo(page, t.total).fill('500');
     await page.getByRole('button', { name: t.guardarIngreso }).click();

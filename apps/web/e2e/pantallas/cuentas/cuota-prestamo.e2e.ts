@@ -5,6 +5,7 @@
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarHidratacion } from '../../ayudas/esperas.ts';
+import { elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { revisarTactil } from '../../ayudas/tactil.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { cuentasCuota as t } from '../../../src/textos/cuentas-cuota.ts';
@@ -56,22 +57,9 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 const cuota = `/cuentas/${PRESTAMO}/cuota?modalidad=cuota`;
 const abono = `/cuentas/${PRESTAMO}/cuota?modalidad=abono`;
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
-/** [C-45] Una selección v3 (CAMPOS-V3 §6): segmentado con 3 opciones o menos; con más, la lista propia de Finn. */
-async function elegirV3(page: Page, etiqueta: string, nombre: string): Promise<void> {
-  const grupo = page.getByRole('radiogroup', { name: etiqueta, exact: true });
-  if ((await grupo.count()) > 0) {
-    await grupo.getByRole('radio', { name: nombre, exact: true }).click();
-    return;
-  }
-  await page
-    .locator('.campo-fila')
-    .filter({ has: page.getByText(etiqueta, { exact: true }) })
-    .locator('[aria-haspopup=listbox]')
-    .click();
-  await page.getByRole('option').filter({ hasText: nombre }).first().click();
-}
+/** [C-45, CH-305] Una selección v3 (CAMPOS-V3 §6): segmentado con 2 o 3 opciones; con una o más de 3, la lista propia. */
 const opcion = (page: Page, grupo: string, nombre: string) => ({
-  click: () => elegirV3(page, grupo, nombre),
+  click: () => elegirOpcion(page, grupo, nombre),
 });
 
 async function llenarCuota(page: Page, desglose: [string, string, string]): Promise<void> {
@@ -97,14 +85,16 @@ test.describe('PRU-E2E-CTA', () => {
     await expect(page.getByText(t.capitalPendiente('$10,000.00'))).toBeVisible();
     await expect(page.getByText(t.sinModelo)).toBeVisible();
     await expect(campo(page, t.total)).toHaveValue('350.00'); // sin propuesta: la cuota pactada
-    await expect(page.getByText('Disponible $350.00')).toBeVisible();
     await llenarCuota(page, ['250', '90', '10']);
+    // [CH-305] Con una sola categoría la selección es la lista, sin preelegir (CH-284): el Disponible va debajo de la elegida
+    await expect(page.getByText('Disponible $350.00')).toBeVisible();
     await page.getByRole('button', { name: t.guardarCuota }).click();
     await expect(page.getByRole('heading', { name: t.listoCuota })).toBeVisible();
     await expect(page.getByTestId('resultado')).toHaveText(t.cuotaGuardada('$350.00', 'Préstamo'));
     // Paso 2 de ESC-39: al abrir de nuevo, el capital pendiente es el nuevo y la categoría no tiene Disponible
     await abrir(page, abono);
     await expect(page.getByText(t.capitalPendiente('$9,750.00'))).toBeVisible();
+    await opcion(page, t.categoria, 'Cuota préstamo').click();
     await expect(page.getByText('Disponible $0.00')).toBeVisible();
   });
 

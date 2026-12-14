@@ -296,8 +296,8 @@ test.describe('PRU-E2E-INICIO', () => {
     await abrir(page);
     const cambio = page.locator('[data-cambio-retroactivo]');
     await expect(cambio).toHaveCount(1);
-    await expect(cambio).toContainText('−$30.00');
-    await expect(cambio).toContainText('−$20.00');
+    // [CH-307] CH-299: el resumen dice «subió» o «bajó» con el monto sin signo, separado por « · »
+    await expect(cambio).toContainText('Listo para asignar bajó $30.00 · Salidas bajó $20.00');
 
     await cambio.getByRole('button', { name: t.marcarLeido, exact: true }).click();
     await expect(cambio).toHaveCount(0);

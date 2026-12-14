@@ -138,7 +138,8 @@ test.describe('PRU-E2E-AJUS', () => {
     await sembrarOps(ESC45, '2027-11-10');
     await abrir(page);
     await pedirCambio(page, '21');
-    await expect(page.getByText('El ciclo ya empieza el día 21.')).toBeVisible();
+    // [CH-307] El mensaje va en el campo y, como motivo, bajo «Cambiar el ciclo» apagado (C-45 §11, CH-268)
+    await expect(page.getByText('El ciclo ya empieza el día 21.').first()).toBeVisible();
     await expect(page.getByRole('region', { name: t.revisar })).toHaveCount(0);
     await expect(futura(page)).toHaveText(t.sinFutura);
   });
