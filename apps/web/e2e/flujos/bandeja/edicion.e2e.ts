@@ -3,11 +3,12 @@
 // la prueba abre el presupuesto y comprueba que los dibuja (PF-3). Los textos salen del catálogo (FE-51).
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
-import { elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
+import { elegirOpcion, opcionDeLista } from '../../ayudas/seleccion-nativa.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { bandeja as t } from '../../../src/textos/bandeja.ts';
+import { base } from '../../../src/textos/base.ts';
 import { registrarGasto as g } from '../../../src/textos/registrar-gasto.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import type { Page } from '@playwright/test';
@@ -52,9 +53,26 @@ async function abrirElMovimiento(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: t.revisar.titulo })).toBeVisible();
 }
 
-/** El destino de cada línea es una selección nativa (K4, CH-136): categoría o «<persona> (me lo debe)». */
-const destinoDeParte = (page: Page, n: string, nombre: string) =>
-  elegirOpcion(page, g.categoriaDeParte(n), nombre);
+// [CH-305] Un gasto se revisa con «¿Quién paga?» y «¿En qué categorías?» de Registrar gasto (C-45 §4.8, C-49; CH-292).
+const montoPara = (page: Page, categoria: string) =>
+  page.getByRole('textbox', { name: g.montoPara(categoria), exact: true });
+
+/** «Varias»: la primera queda como «Lo que queda» y la segunda, que abre su lista sola, lleva su monto. */
+async function enDosCategorias(page: Page, primera: string, segunda: string, monto: string) {
+  await elegirOpcion(page, g.categoria, primera);
+  await elegirOpcion(page, g.cuantasCategorias, g.varias);
+  await opcionDeLista(page, segunda).click();
+  await montoPara(page, segunda).fill(monto);
+}
+
+/** «Con alguien» con la persona ya elegida o escrita, y todo el gasto para ella: tu parte en cero (sin categoría). */
+async function todoPorCobrar(page: Page, nombre: string, elegirPersona: () => Promise<void>) {
+  await page.getByRole('radio', { name: g.conAlguien }).click();
+  await elegirPersona();
+  await elegirOpcion(page, g.comoRepartirPersonas, g.montos);
+  await page.getByRole('textbox', { name: g.tuParte, exact: true }).fill('0');
+  await page.getByRole('textbox', { name: g.montoDe(nombre), exact: true }).fill('30');
+}
 
 async function disponible(page: Page, categoria: string, centavos: number): Promise<void> {
   await page.goto('/presupuesto');
@@ -85,8 +103,7 @@ test.describe('PRU-E2E-BAND', () => {
 
     await page.getByRole('textbox', { name: g.comercio }).fill('Tienda');
     await page.getByRole('textbox', { name: t.revisar.monto, exact: true }).fill('20');
-    await page.getByRole('textbox', { name: g.montoDeParte('1') }).fill('20');
-    await destinoDeParte(page, '1', 'Super');
+    await elegirOpcion(page, g.categoria, 'Super');
     await page.getByRole('button', { name: t.revisar.aprobar }).click();
 
     await expect(page.getByTestId('resultado')).toContainText(
@@ -100,12 +117,9 @@ test.describe('PRU-E2E-BAND', () => {
   }) => {
     await abrirElMovimiento(page);
 
-    await page.getByRole('textbox', { name: g.montoDeParte('1') }).fill('20');
-    await destinoDeParte(page, '1', 'Super');
-    await page.getByRole('button', { name: g.agregarLinea }).click();
-    await page.getByRole('textbox', { name: g.montoDeParte('2') }).fill('10');
-    await destinoDeParte(page, '2', 'Casa');
-    await expect(page.getByTestId('suma-lineas')).toBeVisible();
+    await enDosCategorias(page, 'Super', 'Casa', '10');
+    await expect(montoPara(page, 'Super')).toHaveValue('20.00');
+    await expect(page.locator('.reparto-resumen')).toHaveText(g.repartido('$30.00', '$30.00'));
     await page.getByRole('button', { name: t.revisar.aprobar }).click();
 
     await expect(page.getByTestId('resultado')).toContainText(t.dividido(2));
@@ -118,10 +132,12 @@ test.describe('PRU-E2E-BAND', () => {
   }) => {
     await abrirElMovimiento(page);
 
-    await page.getByRole('textbox', { name: g.montoDeParte('1') }).fill('20');
-    await destinoDeParte(page, '1', 'Super');
-    await expect(page.getByText(g.faltaRepartir('$10.00'))).toBeVisible();
-    await page.getByRole('button', { name: t.revisar.aprobar }).click();
+    // Super deja de ser «Lo que queda» al escribirle: $15.00 y $5.00 no llegan a $30.00
+    await enDosCategorias(page, 'Super', 'Casa', '5');
+    await montoPara(page, 'Super').fill('15');
+    await expect(page.locator('.reparto-resumen')).toHaveText(g.faltaRepartirV3('$10.00'));
+    // Apagado (`aria-disabled`, C-45 §11) sigue tocable: Playwright lo toma por deshabilitado, así que el clic se fuerza
+    await page.getByRole('button', { name: t.revisar.aprobar }).click({ force: true });
 
     await expect(page.getByTestId('resultado')).toHaveCount(0);
     await page.goto('/bandeja');
@@ -134,7 +150,9 @@ test.describe('PRU-E2E-BAND', () => {
   }) => {
     await abrirElMovimiento(page);
 
-    await destinoDeParte(page, '1', g.porCobrarA('Ana'));
+    await todoPorCobrar(page, 'Ana', () =>
+      page.getByRole('checkbox', { name: 'Ana', exact: true }).click(),
+    );
     await page.getByRole('button', { name: t.revisar.aprobar }).click();
 
     await expect(page.getByTestId('resultado')).toContainText(t.porCobrarA('Ana'));
@@ -144,8 +162,11 @@ test.describe('PRU-E2E-BAND', () => {
   }) => {
     await abrirElMovimiento(page);
 
-    await destinoDeParte(page, '1', g.porCobrarA(g.otraPersona));
-    await page.getByRole('textbox', { name: g.deudorNuevoDeParte('1') }).fill('Beto');
+    await todoPorCobrar(page, 'Beto', async () => {
+      await page.getByRole('button', { name: base.otraPersona }).click();
+      await page.getByRole('textbox', { name: base.nombreDeLaPersona }).fill('Beto');
+      await page.getByRole('button', { name: base.agregar, exact: true }).click();
+    });
     await page.getByRole('button', { name: t.revisar.aprobar }).click();
 
     await expect(page.getByTestId('resultado')).toContainText(t.porCobrarA('Beto'));

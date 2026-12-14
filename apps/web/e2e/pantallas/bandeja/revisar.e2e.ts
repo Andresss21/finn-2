@@ -101,7 +101,7 @@ test.describe('PRU-E2E-BAND revisar movimiento de la entrega 4', () => {
     // Fecha en un período cerrado: aprobar se detiene en la confirmación de AV-01 (E4-1: el servidor lo pide)
     await preparar([sms('cerrado', 'Selectos', 30, '19:00')], '2027-02-21T08:00:00');
     await abrirRevision(page);
-    await elegirOpcion(page, g.categoriaDeParte('1'), 'Supermercado');
+    await elegirOpcion(page, g.categoria, 'Supermercado');
     await page.getByRole('button', { name: /^Aprobar/ }).click();
     await expect(page.getByRole('heading', { name: t.revisar.revisarImpacto })).toBeVisible();
     await expect(page.getByText(g.avisoPeriodoCerrado)).toBeVisible();
