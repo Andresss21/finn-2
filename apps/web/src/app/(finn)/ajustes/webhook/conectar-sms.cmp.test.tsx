@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../../globals.css';
 import { ajustesWebhook as t } from '../../../../textos/ajustes-webhook';
+import { base } from '../../../../textos/base';
 import { PanelConexion } from './conexion';
 
 // Solo el límite externo: `next/link` necesita el enrutador de Next, que el navegador de prueba no tiene.
@@ -81,7 +82,8 @@ describe('PRU-CMP-AJUS', () => {
         formato="json"
       />,
     );
-    expect(conexion(sinSms).textContent).toBe(t.conectado);
+    // [CH-304] El aviso en línea nombra su tono antes del título, oculto para la vista (C-51, CH-286).
+    expect(conexion(sinSms).textContent).toBe(`${base.tonos.positivo}: ${t.conectado}`);
 
     const sinToken = montar(<PanelConexion configurado={false} hoy="2027-02-05" formato="json" />);
     expect(sinToken.querySelector('[data-conexion]')).toBeNull();

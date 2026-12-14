@@ -35,6 +35,21 @@ const AVISO = crudas(
   ),
 );
 
+// [CH-304] Los tokens de movimiento que 06-identidad-visual agrega por un CH, escritos `--nombre: NNNms` en su línea.
+const IDENTIDAD = crudas(
+  import.meta.glob<string>('../../../../../docs/06-identidad-visual.md', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }),
+);
+const agregadasPorCh = (ch: string): string[] =>
+  (Object.values(IDENTIDAD)[0] ?? '')
+    .split('\n')
+    .filter((l) => l.includes(`[${ch}]`))
+    .flatMap((l) => [...l.matchAll(/`(--(?:duracion|retardo)-[a-z-]+): \d+ms`/g)])
+    .map((m) => m[1] as string);
+
 const anexo = (nombre: string): string =>
   Object.entries(ANEXO).find(([r]) => r.endsWith(`/${nombre}`))?.[1] ?? '';
 const produccion = (): string[] => Object.keys(PRODUCCION);
@@ -77,8 +92,10 @@ describe('PRU-CMP-PWA', () => {
       ...(/--duracion-aviso:\s*3000ms;/.test(sinComentarios(Object.values(AVISO)[0] ?? ''))
         ? ['--duracion-aviso']
         : []),
+      ...agregadasPorCh('CH-304'),
     ]);
     expect(aprobadas).toContain('--duracion-aviso');
+    expect(aprobadas).toContain('--retardo-barras');
     const css = leer(TOKENS);
     const propias = declaradas(css, PREFIJOS_TIEMPO);
     expect(propias.filter((v) => !aprobadas.has(v))).toEqual([]);
