@@ -318,7 +318,7 @@ test.describe('PRU-E2E-CONC conciliar con estado de cuenta', () => {
   }) => {
     await conciliarConAyB(page);
     await irAEditar(page, '$40.00');
-    await elegirOpcion(page, g.categoriaDeParte('1'), 'Casa');
+    await elegirOpcion(page, g.categoria, 'Casa');
     await guardarConciliada(page, tx.conciliadaInformacion('T'));
     await expect(page.getByText('Conciliada con el estado de cuenta')).toBeVisible();
     await expect(page.locator('[data-cambios-posteriores]')).toHaveCount(0);

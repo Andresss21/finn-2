@@ -251,12 +251,14 @@ test.describe('PRU-E2E-PWA', () => {
     await expect(page.locator('[data-glifo="positivo"]')).toHaveCount(0);
   });
 
-  test('PRU-E2E-PWA-183 [] el detalle de una categoría publica «Más acciones» en la barra (tres puntos después de la campana en teléfono, con rótulo junto a ella en computadora) con Eliminar al final en peligro; las pantallas principales no lo tienen', async ({
+  test('PRU-E2E-PWA-183 [] el detalle de una categoría publica «Más acciones» en la barra (tres puntos después de la campana en teléfono, con rótulo junto a ella en computadora) con Eliminar al final en peligro; Inicio no lo tiene', async ({
     page,
   }) => {
     await sembrarBase();
-    await abrir(page, '/presupuesto');
+    // [CH-307] Presupuesto y Cuentas publican «Más acciones» (CH-269, E6-11): la principal sin acciones es Inicio
+    await abrir(page, '/');
     await expect(barra(page).getByRole('button', { name: navegacion.masAcciones })).toHaveCount(0);
+    await abrir(page, '/presupuesto');
     const id = await page
       .locator('[data-fila-categoria]')
       .first()

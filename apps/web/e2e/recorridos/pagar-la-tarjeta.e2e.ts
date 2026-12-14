@@ -8,6 +8,7 @@ import { expect, test, sembrar } from '../configuracion/semilla.ts';
 import { entrarAal2 } from '../ayudas/sesion.ts';
 import { esperarContenido } from '../ayudas/esperas.ts';
 import { esperarMonto } from '../ayudas/montos.ts';
+import { elegirOpcion } from '../ayudas/seleccion-nativa.ts';
 import { correrTareaDiaria } from '../ayudas/tarea-diaria.ts';
 import { alinearRelojes } from '../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../packages/dominio/escenarios/tipos.ts';
@@ -58,16 +59,8 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
 const pagar = (page: Page) => page.getByRole('button', { name: /^Pagar \$/ });
-/** La cuenta es una selección nativa: se elige cuando React ya hidrató el control. */
-async function desde(page: Page, nombre: string): Promise<void> {
-  const control = campo(page, t.desde);
-  await expect
-    .poll(() =>
-      control.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps$'))),
-    )
-    .toBe(true);
-  await control.selectOption({ label: nombre });
-}
+/** [CH-305] «Desde» es una selección v3 (C-45): se elige cuando React ya hidrató el control. */
+const desde = (page: Page, nombre: string) => elegirOpcion(page, t.desde, nombre);
 const fila = (page: Page, etiqueta: string) =>
   page.getByRole('term').filter({ hasText: etiqueta }).locator('xpath=..');
 /** La fila de pago de la tarjeta en Presupuesto: «Te falta reservar» y lo disponible para pagar. */

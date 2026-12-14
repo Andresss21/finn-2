@@ -25,7 +25,9 @@ const opciones = {
   numRuns: Number(entorno?.['FC_RUNS'] ?? '300'),
   seed: Number(entorno?.['FC_SEED'] ?? '0'),
 };
-const PLAZO = 60_000;
+// [CH-304] El tope crece con los casos: 60 s hasta 5.000 y 12 ms por caso desde ahí (120 s con los 10.000 del
+// nocturno, donde PRU-PROP-REP-101 tardó 70 s en el run 48913029923).
+const PLAZO = Math.max(60_000, opciones.numRuns * 12);
 
 const HOYS = ['2027-04-15', '2027-09-15', '2027-10-25', '2027-12-10'];
 const COMERCIOS: readonly (string | null)[] = [

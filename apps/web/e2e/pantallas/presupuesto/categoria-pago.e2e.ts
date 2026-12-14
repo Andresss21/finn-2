@@ -162,7 +162,8 @@ test.describe('PRU-E2E-PRES categoría de pago de tarjeta', () => {
     const id = await fila.getAttribute('data-fila-categoria');
     await abrir(page, `${RUTA}/categorias/${id}`);
     const sobregiro = page.locator('[data-sobregiro]');
-    await expect(sobregiro).toContainText('Deuda sin reservar en Super: $100.00');
+    // [CH-307] C-52 §6 (CH-294): el aviso del sobregiro se titula «Deuda sin reservar en {categoría} · {monto}»
+    await expect(sobregiro).toContainText('Deuda sin reservar en Super · $100.00');
     await expect(sobregiro).toContainText('Esta deuda suma a lo que te falta reservar para T');
   });
 

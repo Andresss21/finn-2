@@ -1,16 +1,18 @@
 // INP de laboratorio y orden de las Server Actions (05 §13.4, FE-48, V5-27a y V5-11; 07 §6.6) sobre las pantallas reales, con
 // sesión AAL2 y una base sembrada con operaciones reales (DP-17). Corren solo en el job `ren` del nocturno (FINN_REN=1): superar un
 // presupuesto no falla la prueba, la medida va a test-results/ren/web.json y tools/pruebas/volumen/registrar.ts abre el aviso y
-// fija FINN_REN_ROJO (regla de persistencia de 07 §6.6). Lo que aquí falla es no poder medir.
+// fija FINN_REN_ROJO (regla de persistencia de 07 §6.6). Lo que aquí falla es no poder medir. [CH-303] Registrar gasto con los campos
+// v3 (C-45, C-49) y cada acción con un tope de segundos: una pantalla que cambió falla en segundos, no en el tope del job.
 import { expect, test } from '../configuracion/semilla.ts';
 import { entrarAal2 } from '../ayudas/sesion.ts';
 import { etiqueta as etiquetaResultado } from '../ayudas/etiqueta.ts';
-import { elegirOpcion } from '../ayudas/seleccion-nativa.ts';
+import { elegirEnFila } from '../ayudas/seleccion-nativa.ts';
 import { esperarContenido } from '../ayudas/esperas.ts';
 import { mediana } from '../../../../tools/pruebas/rendimiento/clasificar.ts';
 import { navegacion } from '../../src/textos/navegacion.ts';
 import { dominio } from '../../src/textos/dominio.ts';
 import { registrarGasto as g } from '../../src/textos/registrar-gasto.ts';
+import { PREFIJO_BORRADOR } from '../../src/formularios/clave-borrador.ts';
 import type { Page } from '@playwright/test';
 import {
   NOCTURNO,
@@ -30,6 +32,18 @@ const CORRIDAS_TX = 5; // 07 §6.6: los tiempos del servidor, mediana de 5
 // 04 §5.6: escritura ≤ 400 ms; 04 §6.0.7 y 05 §4.12: la lectura interactiva que va delante, ≤ 30 ms
 const ESCRITURA_MS = 400;
 const LECTURA_MS = 30;
+// [CH-303] Topes de no poder medir, no presupuestos (07 §6.6): una acción, una navegación y cada prueba entera (antes, 15 min)
+const TOPE_ACCION_MS = 10_000;
+const TOPE_NAVEGACION_MS = 30_000;
+const TOPE_PRUEBA_MS = 300_000;
+
+/** [CH-303] Sin el borrador de la pestaña (05 §4.11): cada corrida abre Registrar gasto vacío, no con lo de la anterior. */
+async function sinBorradores(page: Page): Promise<void> {
+  await page.addInitScript((prefijo) => {
+    for (const k of Object.keys(sessionStorage))
+      if (k.startsWith(prefijo)) sessionStorage.removeItem(k);
+  }, PREFIJO_BORRADOR);
+}
 
 async function abrir(page: Page, ruta: string): Promise<void> {
   await page.goto(ruta);
@@ -40,12 +54,11 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
 const guardar = (page: Page) => page.getByRole('button', { name: /^Guardar/ });
 
-/** Un gasto válido de $10.00 en Super, escrito antes de medir. */
+/** Un gasto válido de $10.00 en Super, escrito antes de medir: «Solo yo» y «Una» categoría, como abre (C-45, C-49). [CH-303] */
 async function gastoValido(page: Page): Promise<void> {
-  await elegirOpcion(page, g.cuenta, 'Ahorro');
-  await campo(page, g.total).fill('10');
-  await campo(page, g.montoDeParte('1')).fill('10');
-  await elegirOpcion(page, g.categoriaDeParte('1'), 'Super');
+  await elegirEnFila(page, g.cuentaV3, 'Ahorro');
+  await campo(page, g.totalV3).fill('10');
+  await elegirEnFila(page, g.categoria, 'Super');
 }
 
 interface Paso {
@@ -71,15 +84,16 @@ const ESCENARIOS: Record<string, Paso> = {
   'escribir un monto': {
     ruta: '/registrar/gasto',
     medir: async (page) => {
-      await campo(page, g.total).click();
-      await campo(page, g.total).pressSequentially('1234.56');
-      await expect(campo(page, g.total)).toHaveValue(/1,?234\.56/);
+      await campo(page, g.totalV3).click();
+      await campo(page, g.totalV3).pressSequentially('1234.56');
+      await expect(campo(page, g.totalV3)).toHaveValue(/1,?234\.56/);
     },
   },
   'enviar con error': {
     ruta: '/registrar/gasto',
     medir: async (page) => {
-      await guardar(page).click();
+      // [CH-303] Sin el total, «Guardar» queda apagado (`aria-disabled`) y sigue tocable: marca lo que falta (C-45, CA-K3-13)
+      await guardar(page).click({ force: true });
       await expect(page.locator('[aria-invalid="true"]').first()).toBeVisible();
       await expect(page.getByRole('heading', { name: g.listo })).toHaveCount(0);
     },
@@ -122,7 +136,8 @@ const ESCENARIOS: Record<string, Paso> = {
 };
 
 test.describe('PRU-REN-WEB', () => {
-  test.describe.configure({ timeout: 900_000 });
+  test.describe.configure({ timeout: TOPE_PRUEBA_MS });
+  test.use({ actionTimeout: TOPE_ACCION_MS, navigationTimeout: TOPE_NAVEGACION_MS });
 
   test('PRU-REN-PWA-101 el método de INP de 05 §13.4 detecta una interacción lenta', async ({
     page,
@@ -145,6 +160,7 @@ test.describe('PRU-REN-WEB', () => {
     test.skip(soloNocturno, NOCTURNO);
     await entrarAal2(context, baseURL ?? '');
     await sembrarBase();
+    await sinBorradores(page);
     await ralentizar(page);
     const porEscenario: Record<string, number[]> = {};
     for (let i = 0; i < CORRIDAS_INP; i += 1)
@@ -174,6 +190,7 @@ test.describe('PRU-REN-WEB', () => {
     test.skip(soloNocturno, NOCTURNO);
     await entrarAal2(context, baseURL ?? '');
     await sembrarBase();
+    await sinBorradores(page);
     const url = new URL('/registrar/gasto', baseURL).href;
     const enCola: number[] = [];
     const solas: number[] = [];

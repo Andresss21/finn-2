@@ -1928,7 +1928,7 @@ textarea.campo-entrada {
 }
 
 /* [CH-295] C-52 §8, movimiento del detalle de categoría (docs/anexos/finn-detalle-de-categoria/). La pantalla no se desliza
-   entera (GLO-01) ni entra por columnas (C5): cada sección sube 8 px y aparece, 40 ms por orden (`--n`), y la barra de acciones
+   entera (GLO-01) ni entra por columnas (C5): cada sección sube 8 px y aparece, `--retardo-cascada` por orden (`--n`), y la barra de acciones
    120 ms después del encabezado. Con movimiento reducido la regla del principio anula todo. */
 #contenido > main[data-detalle-categoria] > :not(:first-child),
 #contenido[data-entrada] > main[data-detalle-categoria] {
@@ -1936,17 +1936,19 @@ textarea.campo-entrada {
 }
 .fz-entra-seccion {
   animation: fz-item var(--duracion-normal) var(--curva-entrada) backwards;
-  animation-delay: calc(var(--n) * 40ms /* C-52 §8: 40 ms por orden, sin token */);
+  /* [CH-304] C-52 §8: 40 ms por orden */
+  animation-delay: calc(var(--n) * var(--retardo-cascada));
 }
 .fz-entra-barra {
   animation: fz-item var(--duracion-normal) var(--curva-entrada) backwards;
   animation-delay: var(--duracion-rapida);
 }
-/* Las barras del historial crecen desde la base la primera vez que se ven: 400 ms, 30 ms entre barras. */
+/* Las barras del historial crecen desde la base la primera vez que se ven: `--duracion-lenta`, `--retardo-barras` entre barras. */
 main[data-detalle-categoria] [data-seccion='historial'] .fz-barra-sube {
   animation-duration: var(--duracion-lenta);
   animation-timing-function: var(--curva-entrada);
-  animation-delay: calc(var(--n, 0) * 30ms /* C-52 §8: 30 ms entre barras, sin token */);
+  /* [CH-304] C-52 §8: 30 ms entre barras */
+  animation-delay: calc(var(--n, 0) * var(--retardo-barras));
 }
 main[data-detalle-categoria] [data-seccion='historial'][data-barras='quietas'] .fz-barra-sube {
   animation: none;

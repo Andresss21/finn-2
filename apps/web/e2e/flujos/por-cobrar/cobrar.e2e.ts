@@ -6,6 +6,7 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
+import { elegidaEn, elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { revisarTactil } from '../../ayudas/tactil.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { categoriaPago } from '../../../src/textos/categoria-pago.ts';
@@ -147,18 +148,12 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
 /**
- * [CH-279] La cuenta es una fila v3 (C-45): con dos cuentas, un segmentado (CA-K3-6). Elige después de que React hidrató el
- * control (un toque anterior se perdería).
+ * [CH-279, CH-305] La cuenta es una fila v3 (C-45): con dos cuentas, un segmentado (CA-K3-6); con una sola, la lista (CH-284).
+ * Elige después de que React hidrató el control (un toque anterior se perdería).
  */
 async function elegirCuenta(page: Page, nombre: string): Promise<void> {
-  const opcion = page
-    .getByRole('radiogroup', { name: t.cuenta })
-    .getByRole('radio', { name: nombre });
-  await expect
-    .poll(() => opcion.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps$'))))
-    .toBe(true);
-  await opcion.click();
-  await expect(opcion).toHaveAttribute('aria-checked', 'true');
+  await elegirOpcion(page, t.cuenta, nombre);
+  await expect(elegidaEn(page, t.cuenta)).toHaveText(nombre);
 }
 const botonCobrar = (page: Page) => page.getByRole('button', { name: /^Cobrar \$/ });
 const lpa = (page: Page) => page.locator('[data-resumen-lpa] [data-centavos]').first();

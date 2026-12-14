@@ -1,8 +1,9 @@
 // FT-70 Push de la bandeja con acciones (06 FT-70; 04 §11; 07 §17: un flujo es una E2E). Completa CA-34.4 (pendiente de punta a
 // punta, DT-27): el SMS llega por `POST /api/sms` con el token de FT-03, como lo haría MacroDroid, y la persona mira el centro de
-// notificaciones (FT-69): un SMS idéntico a los 9 minutos queda autodescartado y no deja notificación (sin notificación no hay
-// push, 04 §11.1); a los 10 minutos se evalúa normalmente. El reloj del servidor se mueve entre los dos SMS (DP-04). El envío real
-// del push lo prueban PRU-INT-NOTIF-105 (INT) y PRU-MAN-NOTIF-001 (MAN).
+// notificaciones (FT-69): un SMS idéntico a los 9 minutos queda autodescartado; a los 10 minutos se evalúa normalmente. El reloj
+// del servidor se mueve entre los dos SMS (DP-04). [CH-307] Desde CH-298 el centro no lista los avisos de SMS (`FUERA_DEL_CENTRO`):
+// la prueba comprueba que sigue sin listarlos; el registro de la notificación y su push los prueban PRU-INT-NOTIF-105 y
+// PRU-INT-NOTIF-108 (INT) y PRU-MAN-NOTIF-001 (MAN).
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
@@ -68,14 +69,14 @@ test.describe('PRU-E2E-NOTIF', () => {
     await entrarAal2(context, baseURL ?? '');
   });
 
-  test('PRU-E2E-NOTIF-120 [CA-34.4] un SMS idéntico a otro recibido 9 minutos antes queda autodescartado: la Bandeja tiene una sola fila, el centro una sola notificación y el repetido figura entre los descartados', async ({
+  test('PRU-E2E-NOTIF-120 [CA-34.4] un SMS idéntico a otro recibido 9 minutos antes queda autodescartado: la Bandeja tiene una sola fila, el centro no lista los SMS (CH-298) y el repetido figura entre los descartados', async ({
     page,
     request,
   }) => {
     const token = await prepararToken(page);
     await recibirSms(request, token);
     await esperarFilas(page, '/bandeja', 1);
-    expect(await notificaciones(page)).toBe(1);
+    expect(await notificaciones(page)).toBe(0);
 
     reloj(9);
     await recibirSms(request, token);
@@ -83,10 +84,10 @@ test.describe('PRU-E2E-NOTIF', () => {
     await expect(page.locator('[data-movimiento]')).toContainText(t.descartados.autodescartado);
 
     await esperarFilas(page, '/bandeja', 1);
-    expect(await notificaciones(page)).toBe(1);
+    expect(await notificaciones(page)).toBe(0);
   });
 
-  test('PRU-E2E-NOTIF-121 [CA-34.4] a los 10 minutos el mismo SMS se evalúa normalmente: la Bandeja tiene dos filas y el centro dos notificaciones', async ({
+  test('PRU-E2E-NOTIF-121 [CA-34.4] a los 10 minutos el mismo SMS se evalúa normalmente: la Bandeja tiene dos filas y el centro no lista los SMS (CH-298)', async ({
     page,
     request,
   }) => {
@@ -98,6 +99,6 @@ test.describe('PRU-E2E-NOTIF', () => {
     reloj(10, 30);
     await recibirSms(request, token);
     await esperarFilas(page, '/bandeja', 2);
-    expect(await notificaciones(page)).toBe(2);
+    expect(await notificaciones(page)).toBe(0);
   });
 });

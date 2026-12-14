@@ -3,7 +3,7 @@
 // operaciones reales y del reloj del servidor fijo (DP-04); los textos salen del catálogo (FE-51).
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
-import { elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
+import { elegidaEn, elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
 import { anuncio, etiqueta } from '../../ayudas/etiqueta.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
@@ -197,7 +197,7 @@ test.describe('PRU-E2E-BAND arrastre de la entrega 4', () => {
     await esperarContenido(otra);
     await fila(otra, 'Selectos').getByRole('link').first().click();
     await expect(otra.getByRole('heading', { level: 1, name: t.revisar.titulo })).toBeVisible();
-    await elegirOpcion(otra, g.categoriaDeParte('1'), 'Supermercado');
+    await elegirOpcion(otra, g.categoria, 'Supermercado');
     await otra.getByRole('button', { name: t.revisar.aprobar }).click();
     await expect(otra.getByRole('heading', { name: t.revisar.revisarImpacto })).toBeVisible();
     await otra.close();
@@ -233,9 +233,7 @@ test.describe('PRU-E2E-BAND arrastre de la entrega 4', () => {
       ),
     ).toBeVisible();
     await expect(page.getByText(t.revisar.conflictoArrastre.elegido('Farmacia'))).toBeVisible();
-    await expect(
-      page.getByLabel(g.categoriaDeParte('1'), { exact: true }).locator('option:checked'),
-    ).toHaveText('Farmacia');
+    await expect(elegidaEn(page, g.categoria)).toHaveText('Farmacia');
     await page.getByRole('button', { name: formularios.usarValorActual }).click();
     await expect(page.getByRole('heading', { name: t.revisar.revisarImpacto })).toBeVisible();
   });
