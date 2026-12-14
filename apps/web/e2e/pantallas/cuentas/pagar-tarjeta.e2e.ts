@@ -13,6 +13,7 @@ import { categoriaPago } from '../../../src/textos/categoria-pago.ts';
 import { cuentasPagar as t } from '../../../src/textos/cuentas-pagar.ts';
 import { inicio as ti } from '../../../src/textos/inicio.ts';
 import { impactoLineas } from '../../../src/textos/formularios.ts';
+import { navegacion } from '../../../src/textos/navegacion.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import type { Page } from '@playwright/test';
 
@@ -92,7 +93,9 @@ test.describe('PRU-E2E-CTA', () => {
     await preparar('2027-02-19', ESC08_PASO1);
     await abrir(page, TARJETA);
     await desde(page, 'Ahorro');
-    await page.keyboard.press('Tab'); // el primer Tab muestra «Saltar al contenido» (11.2): se mide ya visible
+    // [CH-307] Elegir en el segmentado deja el foco en su radio y el Tab no llega a «Saltar al contenido», que sin foco no se ve
+    // (11.2): se le da el foco para medirlo visible, como PRU-E2E-PWA-007
+    await page.getByRole('link', { name: navegacion.saltar }).focus();
     await revisarTactil(page);
     await expect(page.getByText(t.deuda('$300.00'))).toBeVisible();
     await expect(fila(page, t.deudaAnterior('15/02'))).toContainText('$200.00');
