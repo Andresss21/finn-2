@@ -1,6 +1,7 @@
 'use client';
 // `/cuentas/[cuentaId]/cuota` (FT-54, OP-24; 05 §2.7): pagar la cuota de un préstamo o abonar a capital. El desglose propuesto se
-// recalcula al cambiar la fecha si la persona no lo editó. No calcula montos (PF-3): el servidor decide la suma y los avisos.
+// recalcula al cambiar la fecha si la persona no lo editó. No calcula montos (PF-3): el servidor decide la suma y los avisos;
+// [CH-311] la única excepción es proponer el interés de una liquidación como el total escrito menos el capital.
 // [C-45] El pago y el desglose son dos `GrupoCampos` (CAMPOS-V3 §2): «Pagar con» en segmentado o en la lista según cuántas
 // cuentas hay (§6), la categoría con su disponible y los montos en fila con «$». Guardar sigue §5 y §11.
 import type { ErrorFinn } from '@finn/aplicacion/errores';
@@ -17,10 +18,10 @@ import { EntradaFecha } from '../../componentes/formularios/entrada-fecha';
 import { EntradaMonto } from '../../componentes/formularios/entrada-monto';
 import { PaginaFlujoDeRuta } from '../../componentes/navegacion/flujo-de-ruta';
 import { useReemplazarBusqueda } from '../../componentes/navegacion/use-reemplazar-busqueda';
-import { formatearMonto, formatearMontoTexto } from '../../formato';
+import { centavosATextoDecimal, formatearMonto, formatearMontoTexto } from '../../formato';
 import { useGuardarV3 } from '../../formularios/guardar-v3';
 import { useFormularioFinn } from '../../formularios/use-formulario-finn';
-import { alcanza } from '../../formularios/normalizar-monto';
+import { alcanza, faltaRepartir } from '../../formularios/normalizar-monto';
 import { useOperacion, type AccionEscritura } from '../../formularios/use-operacion';
 import { pagarCuotaPrestamo } from '../../servidor/acciones/transacciones';
 import { cuentasCuota as t } from '../../textos/cuentas-cuota';
@@ -110,11 +111,26 @@ export function FormularioCuentasCuota(props: PropsFormularioCuentasCuota) {
   const liquidar =
     !esCuota && liquidacion !== undefined && alcanza(c.total, props.capitalPendiente);
   liquidarRef.current = liquidar;
-  // Al llegar al capital, o con la liquidación de otra fecha, se propone el total para liquidar y su desglose (05 §2.7).
+  // [CH-311] Al llegar al capital, el total escrito se queda (el banco manda): se proponen capital = el pendiente, interés = el
+  // resto si no es negativo y seguro 0, salvo lo que la persona ya corrigió. La `liquidacion` del servidor es solo referencia.
+  const { total, capital: capitalEscrito } = c;
   useEffect(() => {
     if (!liquidar) return;
-    for (const n of CAMPOS_PROPUESTOS) setValue(n, liquidacion[n], { shouldDirty: true });
-  }, [liquidar, liquidacion, setValue]);
+    const ed = editados.current;
+    const capital = ed.has('capital') ? capitalEscrito : liquidacion.capital;
+    if (!ed.has('capital')) setValue('capital', capital, { shouldDirty: true });
+    if (!ed.has('seguro')) setValue('seguro', liquidacion.seguro, { shouldDirty: true });
+    const resto = faltaRepartir(total, [capital]);
+    if (!ed.has('interes') && resto !== undefined && resto >= 0)
+      setValue('interes', centavosATextoDecimal(resto), { shouldDirty: true });
+  }, [liquidar, liquidacion, total, capitalEscrito, setValue]);
+  const usarLiquidacion = () => {
+    if (liquidacion === undefined) return;
+    for (const n of CAMPOS_PROPUESTOS) {
+      editados.current.delete(n);
+      setValue(n, liquidacion[n], { shouldDirty: true, shouldValidate: formState.isSubmitted });
+    }
+  };
 
   const poner = (n: keyof Campos) => (valor: string) => {
     if ((CAMPOS_PROPUESTOS as readonly string[]).includes(n)) editados.current.add(n);
@@ -247,6 +263,11 @@ export function FormularioCuentasCuota(props: PropsFormularioCuentasCuota) {
                       ? t.sinPropuesta
                       : t.sinModelo}
               </p>
+              {liquidar ? (
+                <Boton variante="secundaria" onClick={usarLiquidacion}>
+                  {t.usarLiquidacion(formatearMontoTexto(liquidacion.total))}
+                </Boton>
+              ) : null}
               <GrupoCampos>
                 {(['capital', 'interes', 'seguro'] as const).map((n) => (
                   <EntradaMonto

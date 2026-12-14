@@ -141,7 +141,11 @@ const ORIGENES = [
   { id: 'o1', nombre: 'Cuenta BAC', tarjeta: false },
   { id: 'o2', nombre: 'Ahorro', tarjeta: false },
 ];
-const cuota = (abono?: { fecha: string; liquidacion: Record<string, string> }) => (
+const cuota = (abono?: {
+  fecha: string;
+  liquidacion: Record<string, string>;
+  capitalPendiente?: number;
+}) => (
   <FormularioCuentasCuota
     modalidad={abono === undefined ? 'cuota' : 'abono'}
     prestamoId="p1"
@@ -155,7 +159,7 @@ const cuota = (abono?: { fecha: string; liquidacion: Record<string, string> }) =
       { id: 'c3', nombre: 'Súper', grupo: 'Comida', disponible: -500 as Centavos },
       { id: 'c4', nombre: 'Luz', grupo: 'Casa', disponible: 100 as Centavos },
     ]}
-    capitalPendiente={500000 as Centavos}
+    capitalPendiente={(abono?.capitalPendiente ?? 500000) as Centavos}
     cuotaPactada="350.00"
     tieneModelo={abono !== undefined}
     propuesta={undefined}
@@ -304,7 +308,7 @@ describe('PRU-CMP-CTA pantallas de Cuentas con los campos v3', () => {
     expect(pagarCuotaPrestamo).not.toHaveBeenCalled();
   });
 
-  it('PRU-CMP-CTA-873 [FT-54, CA-54.5] [CH-310] un abono que alcanza el capital pendiente se vuelve liquidación con la propuesta del servidor a la fecha elegida (hace 2 días, no hoy): total, capital e interés de esa fecha, «Guardar liquidación» envía una cuota, y cambiar la fecha relee la propuesta', async () => {
+  it('PRU-CMP-CTA-873 [FT-54, CA-54.5] un abono que alcanza el capital pendiente se vuelve liquidación sin cambiar el total escrito; la propuesta del servidor a la fecha elegida (hace 2 días, no hoy) se muestra y «Usar $5,016.44» la pone; «Guardar liquidación» envía una cuota, y cambiar la fecha relee la propuesta', async () => {
     // El servidor calculó la liquidación al 03/02 (hoy es 05/02): $5,000.00 de capital y $16.44 de interés de esos días.
     const liquidacion = { total: '5016.44', capital: '5000.00', interes: '16.44', seguro: '0.00' };
     const nodo = await montar(cuota({ fecha: '2027-02-03', liquidacion }));
@@ -316,13 +320,19 @@ describe('PRU-CMP-CTA pantallas de Cuentas con los campos v3', () => {
     // Un abono menor que el capital sigue siendo abono.
     await escribir(de(nodo, tcu.total), '100');
     expect(de(nodo, tcu.capital)).toBeUndefined();
-    // Al alcanzar el capital pendiente: la propuesta de la fecha elegida, editable.
+    // Al alcanzar el capital pendiente (CH-311): el total escrito se queda; capital = el pendiente, interés = el resto.
     await escribir(de(nodo, tcu.total), '5000');
+    await expect.poll(() => de(nodo, tcu.capital).value).toBe('5,000.00');
+    expect(de(nodo, tcu.total).value).toBe('5,000');
+    expect(de(nodo, tcu.interes).value).toBe('0.00');
+    expect(de(nodo, tcu.seguro).value).toBe('0.00');
+    // La propuesta del servidor es una referencia, con su acción para usarla.
+    expect(nodo.textContent).toContain(tcu.liquidarNota('$5,016.44', '$16.44'));
+    await userEvent.click(boton(nodo, tcu.usarLiquidacion('$5,016.44')));
     await expect.poll(() => de(nodo, tcu.total).value).toBe('5,016.44');
     expect(de(nodo, tcu.capital).value).toBe('5,000.00');
     expect(de(nodo, tcu.interes).value).toBe('16.44');
     expect(de(nodo, tcu.seguro).value).toBe('0.00');
-    expect(nodo.textContent).toContain(tcu.liquidarNota('$5,016.44', '$16.44'));
     const guardar = () => boton(nodo, tcu.guardarLiquidacion);
     expect(guardar()).toBeDefined();
 
@@ -349,6 +359,54 @@ describe('PRU-CMP-CTA pantallas de Cuentas con los campos v3', () => {
     await expect
       .poll(() => reemplazar.mock.calls.at(-1)?.[0])
       .toBe('/?modalidad=abono&fecha=2027-02-04');
+  });
+
+  it('PRU-CMP-CTA-874 [FT-54, CA-54.2] la liquidación acepta el monto real del banco: con $3,934.64 pendientes y la propuesta de $3,938.20 (interés $3.56), escribir $3,943.79 tecla por tecla nunca cambia el total; el interés queda en $9.15 y «Guardar liquidación» envía exactamente lo que se ve', async () => {
+    const liquidacion = { total: '3938.20', capital: '3934.64', interes: '3.56', seguro: '0.00' };
+    const nodo = await montar(cuota({ fecha: HOY, liquidacion, capitalPendiente: 393464 }));
+    const total = de(nodo, tcu.total);
+    total.focus();
+    // Tecla por tecla, el total es siempre lo escrito: nada se autocompleta.
+    for (const [tecla, visto] of [
+      ['3', '3'],
+      ['9', '39'],
+      ['4', '394'],
+      ['3', '3,943'],
+      ['.', '3,943.'],
+      ['7', '3,943.7'],
+      ['9', '3,943.79'],
+    ] as const) {
+      await userEvent.keyboard(tecla);
+      expect(de(nodo, tcu.total).value).toBe(visto);
+    }
+    // Liquidación: capital = el pendiente, interés = lo escrito menos el capital, seguro 0; la propuesta queda de referencia.
+    await expect.poll(() => de(nodo, tcu.interes).value).toBe('9.15');
+    expect(de(nodo, tcu.capital).value).toBe('3,934.64');
+    expect(de(nodo, tcu.seguro).value).toBe('0.00');
+    expect(de(nodo, tcu.total).value).toBe('3,943.79');
+    expect(nodo.textContent).toContain(tcu.liquidarNota('$3,938.20', '$3.56'));
+    expect(boton(nodo, tcu.usarLiquidacion('$3,938.20'))).toBeDefined();
+
+    // El desglose sigue editable y el total no se toca: corregir el interés a mano lo deja como está.
+    await escribir(de(nodo, tcu.interes), '9.15');
+    expect(de(nodo, tcu.total).value).toBe('3,943.79');
+
+    vi.mocked(pagarCuotaPrestamo).mockImplementation(() => new Promise(() => undefined));
+    await userEvent.click(
+      segmentado(nodo, tcu.origen)?.querySelector('[role=radio]') as HTMLElement,
+    );
+    const guardar = () => boton(nodo, tcu.guardarLiquidacion);
+    await expect.poll(() => guardar().getAttribute('aria-disabled')).toBeNull();
+    await tocar(guardar());
+    await expect.poll(() => vi.mocked(pagarCuotaPrestamo).mock.calls.length).toBeGreaterThan(0);
+    expect(vi.mocked(pagarCuotaPrestamo).mock.calls[0]?.[0]).toMatchObject({
+      modalidad: 'cuota',
+      fecha: HOY,
+      total: '3943.79',
+      capital: '3934.64',
+      interes: '9.15',
+      seguro: '0',
+    });
   });
 
   it('PRU-CMP-CTA-864 [C-45, FT-30] CA-K3-4 y CA-K3-13: Pagar tarjeta lleva «Desde» en segmentado y el monto y la fecha en filas; sin cuenta elegida «Pagar» se ve apagado con el motivo, y la fecha pone las barras y marca la que no existe', async () => {

@@ -23,6 +23,8 @@ export const cuentasCuota = {
   // [CH-310] un abono que alcanza el capital pendiente liquida el préstamo, con el interés a la fecha elegida
   liquidarNota: (total: string, interes: string) =>
     `Con este monto liquidás el préstamo: a esta fecha se deben ${total}, con ${interes} de interés acumulado. Podés corregir el desglose.`,
+  // [CH-311] la propuesta del servidor es una referencia: se usa solo con esta acción, nunca al escribir
+  usarLiquidacion: (total: string) => `Usar ${total}`,
   guardarLiquidacion: 'Guardar liquidación',
   listoLiquidacion: 'Préstamo liquidado',
   elegirOrigen: 'Elegí con qué pagás.',
