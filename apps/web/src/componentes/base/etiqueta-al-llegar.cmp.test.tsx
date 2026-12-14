@@ -2,7 +2,7 @@
 // listas que dibuja el servidor, cuando el resultado llega en la URL al volver de un flujo. La fila que se queda (Programadas,
 // Metas) y la que ya no está (Programadas, Metas, Reglas, Seguridad), con el reloj de `--duracion-aviso` simulado (07 §7.1).
 // Los CA-A-n de PROMPT-AVISO §4 van en el texto del título.
-import { act, type ReactNode } from 'react';
+import { act, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '../../app/globals.css';
@@ -107,6 +107,54 @@ describe('PRU-CMP-VAL-891 la etiqueta de resultado que llega con la URL', () => 
     avanzar(400);
     expect(nodo.querySelector('[data-etiqueta]')).toBeNull();
     expect(nodo.querySelector('[data-fila="Gimnasio"]')).not.toBeNull();
+  });
+
+  it('PRU-CMP-VAL-891 [CH-309] cuando la llegada se va (reactivar la fila que volvió «Desactivada»), los hijos de la fila no se vuelven a montar: conservan su estado, como «Reactivaste Netflix.» y su «Desactivar»', () => {
+    function ConEstado() {
+      const [toques, setToques] = useState(0);
+      return (
+        <button
+          data-toques={toques}
+          onClick={() => {
+            setToques((n) => n + 1);
+          }}
+        >
+          Reactivar
+        </button>
+      );
+    }
+    const fila = (llegada: typeof DESACTIVADA | undefined) => (
+      <ul>
+        <FilaConEtiqueta id="Netflix" data-fila="Netflix" llegada={llegada}>
+          <span>Netflix</span>
+          <ConEstado />
+        </FilaConEtiqueta>
+      </ul>
+    );
+    const nodo = document.createElement('div');
+    document.body.append(nodo);
+    const raiz = createRoot(nodo);
+    montados.push({ raiz, nodo });
+    act(() => {
+      raiz.render(fila(DESACTIVADA));
+    });
+    const boton = q(nodo, 'button');
+    act(() => {
+      boton.click();
+    });
+    expect(boton.dataset['toques']).toBe('1');
+    // La página se vuelve a leer: la fila ya está activa y no trae llegada.
+    act(() => {
+      raiz.render(fila(undefined));
+    });
+    expect(q(nodo, 'button')).toBe(boton);
+    expect(q(nodo, 'button').dataset['toques']).toBe('1');
+    expect(nodo.querySelector('[role="status"]')).toBeNull();
+    // Y al revés: una fila sin llegada que la recibe tampoco remonta sus hijos.
+    act(() => {
+      raiz.render(fila(DESACTIVADA));
+    });
+    expect(q(nodo, 'button')).toBe(boton);
   });
 
   it('PRU-CMP-VAL-891 [C-50] sin resultado, las filas son las de siempre: sin resaltado, sin etiqueta y sin región de estado', () => {
