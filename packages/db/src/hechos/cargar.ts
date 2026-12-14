@@ -1,11 +1,13 @@
-// Carga de hechos (04 §5.2, BE-21; 03 §1.1): las 18 tablas [M] de 03 §0.4 en `Hechos`. Una consulta `$queryRaw`
-// por tabla, que devuelve todas sus filas como un único arreglo JSON de arreglos con las columnas en el orden
-// de `ESPECIFICACION` (V-13: un solo valor de texto por tabla es lo más rápido). No ordena: el motor no depende
+// Carga de hechos (04 §5.2, BE-21; 03 §1.1): las 18 tablas [M] de 03 §0.4 en `Hechos`. [CH-302] Cada tabla sale
+// por columnas: un arreglo JSON con un arreglo por columna (`json_agg` de cada una, en el orden de `ESPECIFICACION`),
+// y las tablas se juntan con `json_build_object` en las pocas consultas de `GRUPOS`. No ordena: el motor no depende
 // del orden de entrada (inv. 26). Fechas: `date` ya sale como 'AAAA-MM-DD' (una `FechaLocal`, sin `Date`);
-// instantes: ISO UTC con milisegundos (04 §13.1); montos: números JSON; `bigint` (secuencia, revisión): texto.
+// instantes: milisegundos desde la época, que Node pasa a ISO UTC con milisegundos (04 §13.1); montos: números
+// JSON; `bigint` (secuencia, revisión): texto.
 import { Centavos, FechaLocal } from '@finn/dominio/valores';
 import type { FilasPorTabla, Hechos, TablaMotor } from '@finn/dominio';
 import { Prisma } from '../generado/prisma/client.ts';
+import { instantesDesdeMilisegundos } from '../mapeo/fechas.ts';
 import { txPrisma, type LectorTx } from '../transacciones.ts';
 
 /** Tipo de cada columna: define el SQL que la serializa y la conversión a tipos del dominio. */
@@ -218,22 +220,44 @@ export const COLUMNAS_CARGADAS: Readonly<Record<TablaMotor, readonly string[]>> 
     Object.entries(ESPECIFICACION).map(([t, cols]) => [t, cols.map(([campo]) => snake(campo))]),
   ) as Record<TablaMotor, string[]>;
 
-const ISO_UTC = `'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'`;
-
-function expresion([campo, clase]: readonly [string, Clase]): string {
+/**
+ * [CH-302] Una columna como `json_agg`. Los instantes, en milisegundos desde la época: `floor` da el mismo
+ * milisegundo que `to_char(… 'MS')`, que trunca (y en la base ya están en milisegundos, 04 §13.1.2), y el servidor
+ * no arma un texto por celda (TA-554 midió −40 % en el servidor con este formato).
+ */
+function columna([campo, clase]: readonly [string, Clase]): string {
   const col = snake(campo);
-  if (clase === 'instante') return `to_char(${col} AT TIME ZONE 'UTC', ${ISO_UTC})`;
-  if (clase === 'bigint') return `${col}::text`;
-  return col;
+  if (clase === 'instante') return `json_agg(floor(extract(epoch FROM ${col}) * 1000)::bigint)`;
+  if (clase === 'bigint') return `json_agg(${col}::text)`;
+  return `json_agg(${col})`;
 }
 
-/** El SQL de una tabla: un solo arreglo JSON de arreglos, como texto (04 §5.2). */
+/** Una tabla por columnas: un arreglo JSON con un arreglo por columna; sin filas, `null` en cada una. */
+const columnasDe = (tabla: TablaMotor): string =>
+  `json_build_array(${(ESPECIFICACION[tabla] as readonly (readonly [string, Clase])[]).map(columna).join(', ')})`;
+
+/** El SQL de una tabla sola, por columnas, como texto (04 §5.2). Lo usa la prueba de humo H-09. */
 export function consultaDe(tabla: TablaMotor): string {
-  const exprs = (ESPECIFICACION[tabla] as readonly (readonly [string, Clase])[]).map(expresion);
-  return `SELECT coalesce(json_agg(json_build_array(${exprs.join(', ')})), '[]')::text AS filas FROM finn.${tabla}`;
+  return `SELECT ${columnasDe(tabla)}::text AS filas FROM finn.${tabla}`;
 }
 
-const INSTANTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+/**
+ * [CH-302] Las consultas de la carga: las 15 tablas chicas juntas y cada una de las tres grandes en la suya. Son 4
+ * viajes en lugar de 18, y la tubería de `cargarHechos` sigue solapando la conversión en Node de un grupo con el
+ * JSON del siguiente en la base, que una sola consulta para todo perdería.
+ */
+const GRANDES: readonly TablaMotor[] = ['transacciones', 'lineas', 'efectos'];
+export const GRUPOS: readonly (readonly TablaMotor[])[] = [
+  (Object.keys(ESPECIFICACION) as TablaMotor[]).filter((t) => !GRANDES.includes(t)),
+  ...GRANDES.map((t) => [t]),
+];
+
+/** El SQL de un grupo: un objeto JSON con las columnas de cada tabla, como texto. */
+export const consultaDeGrupo = (tablas: readonly TablaMotor[]): string =>
+  `SELECT json_build_object(${tablas
+    .map((t) => `'${t}', (SELECT ${columnasDe(t)} FROM finn.${t})`)
+    .join(', ')})::text AS hechos`;
+
 const ENTERO_SIN_SIGNO = /^\d{1,19}$/;
 
 const mal = (clase: Clase, v: unknown, ubicacion: string): never => {
@@ -241,16 +265,13 @@ const mal = (clase: Clase, v: unknown, ubicacion: string): never => {
 };
 
 /**
- * `fechas`: las fechas ya validadas de esta carga, por su texto. Una carga de 10 años tiene unas
- * 3.650 fechas distintas en ~60.000 celdas: cada una se valida una vez y las filas comparten el
- * mismo texto [CH-233].
+ * Lo que una carga recuerda. `fechas`: las fechas ya validadas, por su texto. Una carga de 10 años tiene unas
+ * 3.650 fechas distintas en ~60.000 celdas: cada una se valida una vez y las filas comparten el mismo texto
+ * [CH-233]. `instante`: milisegundos a ISO, con el texto de cada día armado una vez [CH-302].
  */
-function convertir(
-  clase: Clase,
-  v: unknown,
-  ubicacion: string,
-  fechas: Map<string, FechaLocal>,
-): unknown {
+type Memo = { readonly fechas: Map<string, FechaLocal>; readonly instante: (ms: number) => string };
+
+function convertir(clase: Clase, v: unknown, ubicacion: string, memo: Memo): unknown {
   if (v === null) return null;
   switch (clase) {
     case 'texto':
@@ -263,61 +284,72 @@ function convertir(
       return typeof v === 'number' ? Centavos.desdeEntero(v) : mal(clase, v, ubicacion);
     case 'fecha': {
       if (typeof v !== 'string') return mal(clase, v, ubicacion);
-      let f = fechas.get(v);
-      if (f === undefined) fechas.set(v, (f = FechaLocal.desdeTexto(v)));
+      let f = memo.fechas.get(v);
+      if (f === undefined) memo.fechas.set(v, (f = FechaLocal.desdeTexto(v)));
       return f;
     }
     case 'instante':
-      return typeof v === 'string' && INSTANTE.test(v) ? v : mal(clase, v, ubicacion);
+      return typeof v === 'number' ? memo.instante(v) : mal(clase, v, ubicacion);
     case 'bigint':
       return typeof v === 'string' && ENTERO_SIN_SIGNO.test(v) ? v : mal(clase, v, ubicacion);
   }
 }
 
+/** [CH-302] Las filas de una tabla desde su arreglo por columnas (todas del mismo largo; sin filas, `null`). */
 function filasDe<T extends TablaMotor>(
   tabla: T,
-  json: string,
-  fechas: Map<string, FechaLocal>,
+  columnas: unknown,
+  memo: Memo,
 ): FilasPorTabla[T][] {
   const cols = ESPECIFICACION[tabla] as readonly (readonly [string, Clase])[];
+  if (!Array.isArray(columnas) || columnas.length !== cols.length)
+    throw new TypeError(`${tabla}: se esperaban ${cols.length} columnas`);
+  const n = Array.isArray(columnas[0]) ? columnas[0].length : 0;
+  const valores = columnas.map((c: unknown): unknown[] => {
+    if (c === null && n === 0) return [];
+    if (Array.isArray(c) && c.length === n) return c as unknown[];
+    throw new TypeError(`${tabla}: columnas de distinto largo`);
+  });
   const ubicaciones = cols.map(([campo]) => `${tabla}.${campo}`);
-  const arreglos = JSON.parse(json) as unknown[][];
-  return arreglos.map((fila) => {
+  const filas = new Array<FilasPorTabla[T]>(n);
+  for (let r = 0; r < n; r++) {
     const obj: Record<string, unknown> = {};
     for (let i = 0; i < cols.length; i++) {
       const [campo, clase] = cols[i] as readonly [string, Clase];
-      obj[campo] = convertir(clase, fila[i], ubicaciones[i] as string, fechas);
+      obj[campo] = convertir(clase, (valores[i] as unknown[])[r], ubicaciones[i] as string, memo);
     }
     // `monto_original` no se carga (informativo, 03 §3.12): el motor nunca lo lee
     if (tabla === 'transacciones') obj['montoOriginal'] = null;
-    return obj as unknown as FilasPorTabla[T];
-  });
+    filas[r] = obj as unknown as FilasPorTabla[T];
+  }
+  return filas;
 }
 
 /**
- * Las 18 tablas [M] de la instantánea de `tx` (la de `leer()`, 04 §5.1): una consulta por tabla. Los `Uuid`,
- * `Instante` y `BigintTexto` son los textos de la base; los montos pasan por `Centavos.desdeEntero`.
+ * Las 18 tablas [M] de la instantánea de `tx` (la de `leer()`, 04 §5.1), en las consultas de `GRUPOS` [CH-302].
+ * Los `Uuid` y `BigintTexto` son los textos de la base; los `Instante`, el ISO UTC de sus milisegundos; los montos
+ * pasan por `Centavos.desdeEntero`.
  */
 export async function cargarHechos(tx: LectorTx): Promise<Hechos> {
   const prisma = txPrisma(tx);
   const hechos: Partial<Record<TablaMotor, unknown>> = {};
-  const fechas = new Map<string, FechaLocal>();
-  const tablas = Object.keys(ESPECIFICACION) as TablaMotor[];
-  const consultar = (tabla: TablaMotor) => {
-    const p = prisma.$queryRaw<{ filas: string }[]>(Prisma.raw(consultaDe(tabla)));
+  const memo: Memo = { fechas: new Map(), instante: instantesDesdeMilisegundos() };
+  const consultar = (grupo: readonly TablaMotor[]) => {
+    const p = prisma.$queryRaw<{ hechos: string }[]>(Prisma.raw(consultaDeGrupo(grupo)));
     p.catch(() => undefined); // si falla la conversión anterior, su rechazo no queda sin manejar
     return p;
   };
-  // [CH-233] En tubería: la consulta de la tabla siguiente sale antes de convertir la actual, así la base
-  // arma su JSON mientras Node lee el anterior. Misma conexión y misma instantánea: las consultas corren en
-  // orden dentro de la transacción de `leer()`.
-  let siguiente = consultar(tablas[0] as TablaMotor);
-  for (let i = 0; i < tablas.length; i++) {
-    const tabla = tablas[i] as TablaMotor;
+  // [CH-233] En tubería: la consulta del grupo siguiente sale antes de convertir el actual, así la base arma su
+  // JSON mientras Node lee el anterior. Misma conexión y misma instantánea: las consultas corren en orden dentro
+  // de la transacción de `leer()`.
+  let siguiente = consultar(GRUPOS[0] as readonly TablaMotor[]);
+  for (let g = 0; g < GRUPOS.length; g++) {
+    const grupo = GRUPOS[g] as readonly TablaMotor[];
     const [r] = await siguiente;
-    if (i + 1 < tablas.length) siguiente = consultar(tablas[i + 1] as TablaMotor);
-    if (!r) throw new Error(`La consulta de ${tabla} no devolvió fila`);
-    hechos[tabla] = filasDe(tabla, r.filas, fechas);
+    if (g + 1 < GRUPOS.length) siguiente = consultar(GRUPOS[g + 1] as readonly TablaMotor[]);
+    if (!r) throw new Error(`La consulta de ${grupo.join(', ')} no devolvió fila`);
+    const porTabla = JSON.parse(r.hechos) as Record<string, unknown>;
+    for (const tabla of grupo) hechos[tabla] = filasDe(tabla, porTabla[tabla], memo);
   }
   return hechos as Hechos;
 }
