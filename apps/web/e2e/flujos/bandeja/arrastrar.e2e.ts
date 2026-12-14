@@ -5,11 +5,7 @@
 // pulsación larga necesita una pantalla táctil.
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
-<<<<<<< HEAD
-import { elegirEnFila } from '../../ayudas/seleccion-nativa.ts';
-=======
-import { elegidaEn, elegirEnFila, elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
->>>>>>> origin/main
+import { elegidaEn, elegirEnFila } from '../../ayudas/seleccion-nativa.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
 import { anuncio, etiqueta } from '../../ayudas/etiqueta.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
