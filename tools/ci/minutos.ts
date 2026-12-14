@@ -5,7 +5,7 @@
 //   node tools/ci/minutos.ts calcular  primer paso del nocturno: suma los jobs del mes con el GITHUB_TOKEN del job
 //                                      (`actions: read`), decide el modo y escribe ESTADO y USO (artefacto minutos-AAAAMM)
 //   node tools/ci/minutos.ts rapido    en `rapido`: el aviso de la reserva y FINN_REN_ROJO (más de 7 días falla;
-//                                      con la prórroga de CH-233, hasta su fecha solo avisa)
+//                                      con la prórroga vigente, CH-301, hasta su fecha solo avisa)
 // Solo sintaxis que Node 24 borra sin transformar. Las funciones exportadas reciben `hoy`: las pruebas no usan el reloj.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -123,12 +123,13 @@ export function renRojo(desde: string | null, hoy: Date): string | null {
 }
 
 /**
- * CH-233 (07 §6.6): CT temporal. Hasta `hasta` inclusive (día UTC), FINN_REN_ROJO de más de 7 días avisa en `rapido`
- * en lugar de fallar; desde el día siguiente vuelve a fallar sin tocar nada. Los presupuestos no cambian (TA-554).
+ * CH-301 (07 §6.6; renueva CH-233, vencida el 2026-11-24): CT temporal. Hasta `hasta` inclusive (día UTC),
+ * FINN_REN_ROJO de más de 7 días avisa en `rapido` en lugar de fallar; desde el día siguiente vuelve a fallar sin
+ * tocar nada. Los presupuestos no cambian; la corrección la investiga un diagnóstico aparte del orquestador.
  */
 export const PRORROGA_REN_ROJO: { hasta: string; ch: string } = {
-  hasta: '2026-11-24',
-  ch: 'CH-233',
+  hasta: '2027-01-15',
+  ch: 'CH-301',
 };
 
 /** `rapido`: null sin rojo persistente; si no, el texto y si falla (después de la prórroga) o solo avisa. */
