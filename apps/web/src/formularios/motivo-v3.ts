@@ -4,18 +4,18 @@
 // transacción; Registrar gasto tiene su propio motivo (C-49 §3). Las pantallas de Cuentas tienen el suyo (#588): aquí el
 // único faltante del monto dice «Escribí el monto para guardar.» (CAMPOS-V3 §5).
 import { useEffect, type RefObject } from 'react';
-import type * as z from 'zod';
+import type { ContratoV3 } from './contrato-v3';
 import { base } from '../textos/base';
 
 /** Qué falta para guardar: «Escribí el monto para guardar.» si es solo el monto; si no, cuántos campos corregir. */
 export function motivoQueFalta(
-  contrato: z.ZodType,
+  contrato: ContratoV3,
   valores: unknown,
   monto = 'total',
 ): string | undefined {
   const r = contrato.safeParse(valores);
   if (r.success) return undefined;
-  const rutas = new Set(r.error.issues.map((i) => i.path.join('.')));
+  const rutas = new Set(r.error.issues.map((i) => i.path.map(String).join('.')));
   return rutas.size === 1 && rutas.has(monto) ? base.motivoMonto : base.corregirCampos(rutas.size);
 }
 

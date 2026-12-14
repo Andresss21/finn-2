@@ -2472,6 +2472,8 @@ KB = 1.000 bytes, tamaño **transferido con gzip** (la compresión de `next star
 
 **[CH-87]** Una ruta nueva no suma bytes a las demás: una página vacía nueva deja iguales los archivos de JS de la compilación. Lo que sí suma es un módulo que Turbopack copia en el JS de muchas pantallas (como `src/formato/`): la eliminación de exportaciones sin uso es global, así que una función que empieza a usar una sola pantalla entra en todas las copias. Por eso `formato/index.ts` solo reexporta y sus archivos no tienen efectos al cargarse (13.3). Los presupuestos de la tabla no cambian.
 
+**[CH-306]** Un formulario sin React Hook Form no importa Zod: si una ruta sin formulario carga Zod, Zod sale de la biblioteca (no la carga «ninguna ruta sin formulario») y sus unos 30 KB cuentan en el JS propio de cada ruta con formulario. Esos formularios validan con `textosObligatorios` (`formularios/contrato-v3.ts`), el mismo contrato mínimo que piden `useGuardarV3` y `motivoQueFalta`.
+
 ### 13.2 Lo que se midió (V5-20, V5-26, V5-27)
 
 Compilación de producción real (Next 16.4.1 con Turbopack, React 19.3, `next start`), JS descargado al abrir cada ruta en un contexto nuevo de Chromium:
@@ -3583,4 +3585,5 @@ Aprobadas en fases posteriores. Cada línea indica qué cambia y dónde está el
 - **CH-297** (corrección posterior de TA-597, 22 de noviembre de 2026, `08-tareas.md` §7). 10.7 `Superpuesto`: en computadora el panel «desde arriba» va pegado al borde derecho de la ventana y no a la campana (enmienda CH-259 de 06-identidad-visual §3.2). Marca **[CH-297]**.
 - **CH-298** (corrección posterior de TA-597, 22 de noviembre de 2026, `08-tareas.md` §7). §2 `/notificaciones` y la campana: sin los `sms_*` (04 §6.12.5); la interfaz no filtra nada, dibuja lo que trae `notificaciones()` (PF-3). Marca **[CH-298]** en 04 y 06-features.
 - **CH-299** (corrección posterior de TA-597, 22 de noviembre de 2026, `08-tareas.md` §7). §2 `/` y `/notificaciones`: el resumen de los cambios retroactivos llega legible del servidor (04 BE-38); la interfaz lo muestra tal cual. Marca **[CH-299]** en 04 y 06-features.
+- **CH-306** (corrección posterior de TA-597, 13 de diciembre de 2026, `08-tareas.md` §7). 13.1: Formatos e Instituciones validan sin Zod (`textosObligatorios`), para que Zod vuelva a la biblioteca de formularios y las rutas con formulario queden dentro de 52 KB; Archivo se sirve subconjuntada a `wght` 400–800 y `wdth` 72–100 (06-identidad-visual). Los presupuestos no cambian. Marca **[CH-306]**.
 - **CH-300** (corrección posterior de TA-597, 13 de diciembre de 2026, `08-tareas.md` §7). 10.7 `Seleccion`: «Otra categoría…» de `/bandeja` (FT-78) es la selección v3 con su lista propia dentro de la hoja, no el `<select>` del sistema; toda lista propia tiene alto máximo `min(340px, 50dvh)` y se desplaza sola con el dedo (`overscroll-behavior: contain`, `touch-action: pan-y`), y la activa se lleva a la vista solo al abrir y con el teclado. Marca **[CH-300]**.

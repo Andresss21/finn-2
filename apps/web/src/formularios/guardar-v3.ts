@@ -4,14 +4,14 @@
 // primero, también a los campos que no se registran con `register` (montos, fechas, porcentajes y selecciones).
 // Con `monto`, si lo único que falta es ese monto dice «Escribí el monto para guardar.» (`motivoQueFalta`, CAMPOS-V3 §5).
 import { useEffect, useRef } from 'react';
-import type * as z from 'zod';
+import type { ContratoV3 } from './contrato-v3';
 import { base } from '../textos/base';
 import { motivoQueFalta } from './motivo-v3';
 
 /** Cuántos campos faltan o están mal según el contrato del formulario. */
-export function porCorregir(contrato: z.ZodType, campos: unknown): number {
+export function porCorregir(contrato: ContratoV3, campos: unknown): number {
   const r = contrato.safeParse(campos);
-  return r.success ? 0 : new Set(r.error.issues.map((i) => i.path.join('.'))).size;
+  return r.success ? 0 : new Set(r.error.issues.map((i) => i.path.map(String).join('.'))).size;
 }
 
 export function useGuardarV3({
@@ -21,7 +21,7 @@ export function useGuardarV3({
   motivoSinEnvio,
   monto,
 }: {
-  readonly contrato: z.ZodType;
+  readonly contrato: ContratoV3;
   readonly campos: unknown;
   /** `formState.submitCount`: cada intento de guardar lleva el foco al primer error. */
   readonly intentos: number;
