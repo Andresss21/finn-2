@@ -5,7 +5,7 @@
 // pulsación larga necesita una pantalla táctil.
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
-import { elegidaEn, elegirEnFila, elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
+import { elegidaEn, elegirEnFila } from '../../ayudas/seleccion-nativa.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
 import { anuncio, etiqueta } from '../../ayudas/etiqueta.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
@@ -412,7 +412,7 @@ test.describe('PRU-E2E-BAND', () => {
     expect(llamadas).toHaveLength(0);
     await expect(etiqueta(page)).toHaveCount(0);
 
-    await elegirOpcion(page, t.arrastre.selector.etiqueta, 'Mascota');
+    await elegirEnFila(page, t.arrastre.selector.etiqueta, 'Mascota');
     await expect(anuncio(page, 'bandeja')).toContainText(
       t.aprobado('Selectos', '$35.00', 'T', 'Mascota'),
     );

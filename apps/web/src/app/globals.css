@@ -126,6 +126,11 @@ body {
   #contenido[data-barra='secundaria'] h1.text-titulo-pantalla:not([data-pagina-flujo] *) {
     right: 4rem;
   }
+  /* [CH-309] En una principal (Presupuesto, Cuentas) los tres puntos van al final y corren Registrar 44 + 4 de separación. */
+  #contenido[data-barra='principal'][data-acciones]
+    h1.text-titulo-pantalla:not([data-pagina-flujo] *) {
+    right: 16.625rem;
+  }
   /* «Más acciones» (tres puntos) suma un botón de 44 a la derecha de la campana. */
   #contenido[data-barra='hija'][data-acciones] h1.text-titulo-pantalla:not([data-pagina-flujo] *),
   #contenido[data-barra='secundaria'][data-acciones]
@@ -973,13 +978,21 @@ textarea.campo-entrada {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 340px;
+  /* [CH-300] Entra en la ventana visible y se desplaza sola con el dedo, sin arrastrar la hoja ni la página. */
+  max-height: min(340px, 50dvh);
   padding: 6px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   border: 1px solid var(--borde-sutil);
   border-radius: 14px;
   background: var(--superficie-elevada);
   box-shadow: var(--elevacion-3);
+}
+/* [CH-300] Dentro de una hoja («Otra categoría…»), debajo de la fila y no encima de lo que sigue: la hoja crece con la lista. */
+.campo-panel[data-en-linea] {
+  position: static;
+  margin-top: 6px;
 }
 .campo-panel:focus-visible {
   outline: none;
