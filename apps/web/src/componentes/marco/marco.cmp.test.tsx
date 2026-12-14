@@ -5,7 +5,7 @@ import axe from 'axe-core';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import '../../app/globals.css';
 import { navegacion } from '../../textos/navegacion';
 import { salir } from '../../textos/salir';
@@ -114,6 +114,40 @@ describe('PRU-CMP-PWA', () => {
 
     // Un flujo no es un detalle: `/cuentas/nueva` cuelga de Cuentas sin «Volver» de la barra (lo cierra `cerrarFlujo()`).
     expect(enlaceVolver(montar('/cuentas/nueva', '', <main />))).toBeNull();
+  });
+
+  it('PRU-CMP-PWA-180 [CH-309] en teléfono, en una principal con «Más acciones» (Presupuesto, Cuentas) el título de la barra termina antes de Registrar: los tres puntos al final corren Registrar 48 px y el título reserva ese ancho', async () => {
+    await page.viewport(375, 812);
+    try {
+      for (const ruta of ['/presupuesto', '/cuentas']) {
+        const nodo = montar(
+          ruta,
+          '',
+          <main>
+            <h1 className="text-titulo-pantalla">Un título largo que no entra en la barra</h1>
+            <PublicarAcciones titulo="En Presupuesto" acciones={ACCIONES} />
+          </main>,
+        );
+        await vi.waitFor(() => {
+          expect(
+            nodo.querySelector(`button[aria-label="${navegacion.masAcciones}"]`),
+          ).not.toBeNull();
+        });
+        const titulo = (nodo.querySelector('h1') as HTMLElement).getBoundingClientRect();
+        const registrar = (
+          nodo.querySelector('header a[href^="/registrar"]') as HTMLElement
+        ).getBoundingClientRect();
+        expect(titulo.bottom).toBeLessThanOrEqual(60);
+        expect(titulo.width).toBeGreaterThan(0);
+        expect(titulo.right).toBeLessThanOrEqual(registrar.left);
+        act(() => {
+          montados.pop()?.raiz.unmount();
+        });
+        nodo.remove();
+      }
+    } finally {
+      await page.viewport(414, 896);
+    }
   });
 
   it('PRU-CMP-PWA-300 [] las secundarias de Más secciones (Programadas, Metas, Por cobrar, Reglas, Reportes, Ajustes) no publican Registrar ni el menú en la barra del teléfono y sí la campana; las principales conservan los tres', () => {

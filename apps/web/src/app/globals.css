@@ -126,6 +126,11 @@ body {
   #contenido[data-barra='secundaria'] h1.text-titulo-pantalla:not([data-pagina-flujo] *) {
     right: 4rem;
   }
+  /* [CH-309] En una principal (Presupuesto, Cuentas) los tres puntos van al final y corren Registrar 44 + 4 de separación. */
+  #contenido[data-barra='principal'][data-acciones]
+    h1.text-titulo-pantalla:not([data-pagina-flujo] *) {
+    right: 16.625rem;
+  }
   /* «Más acciones» (tres puntos) suma un botón de 44 a la derecha de la campana. */
   #contenido[data-barra='hija'][data-acciones] h1.text-titulo-pantalla:not([data-pagina-flujo] *),
   #contenido[data-barra='secundaria'][data-acciones]

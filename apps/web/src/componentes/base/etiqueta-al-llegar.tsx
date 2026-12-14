@@ -61,17 +61,14 @@ export function FilaConEtiqueta({
   readonly children: ReactNode;
 } & Datos) {
   const { api, region } = useLlegada(id, llegada, false);
-  if (llegada === undefined)
-    return (
-      <li {...datos} className={className}>
-        {children}
-      </li>
-    );
+  const resaltada = api.resaltada(id);
+  // [CH-309] La misma forma con o sin llegada: si cambiara, React volvería a montar los hijos al irse la llegada (reactivar
+  // la fila que volvió «Desactivada») y perderían su estado. Sin llegada, la etiqueta y la región no dibujan nada.
   return (
     <li
       {...datos}
-      {...(api.resaltada(id) ? { 'data-resaltada': '' } : {})}
-      className={cn(className, 'fz-resaltable')}
+      {...(resaltada ? { 'data-resaltada': '' } : {})}
+      className={llegada === undefined && !resaltada ? className : cn(className, 'fz-resaltable')}
     >
       {children}
       <EtiquetaResultado api={api} id={id} posicion="arriba" />
