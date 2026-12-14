@@ -75,7 +75,8 @@ test.describe('PRU-E2E-TX registrar: selector y flujos cortos de la entrega 4', 
     ]);
     await page.goto('/registrar/gasto');
     await esperarHidratacion(page);
-    const total = page.getByLabel(g.total, { exact: true });
+    // [CH-307] El total del gasto es el billete «Total» (C-45 §4.8, CH-276)
+    const total = page.getByLabel(g.totalV3, { exact: true });
     await total.fill('12.34');
     // Ningún bloque de impacto aparece ni se actualiza: el efecto del tipo no depende de cifras (E4-2, E4-3)
     await expect(page.locator('main')).not.toContainText('Antes de guardar');

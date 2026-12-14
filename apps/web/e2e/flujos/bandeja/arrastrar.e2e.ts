@@ -5,7 +5,11 @@
 // pulsación larga necesita una pantalla táctil.
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
+<<<<<<< HEAD
 import { elegirEnFila } from '../../ayudas/seleccion-nativa.ts';
+=======
+import { elegidaEn, elegirEnFila, elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
+>>>>>>> origin/main
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
 import { anuncio, etiqueta } from '../../ayudas/etiqueta.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
@@ -244,10 +248,7 @@ test.describe('PRU-E2E-BAND', () => {
     await expect(page.getByText(g.avisoPeriodoCerrado)).toBeVisible();
     // «Volver a editar» deja la categoría soltada en la línea
     await page.getByRole('button', { name: g.volverAEditar }).click();
-    await expect(page.getByLabel(g.categoriaDeParte('1'), { exact: true })).toHaveValue(/.+/);
-    await expect(
-      page.getByLabel(g.categoriaDeParte('1'), { exact: true }).locator('option:checked'),
-    ).toHaveText('Supermercado');
+    await expect(elegidaEn(page, g.categoria)).toHaveText('Supermercado');
     await page.getByRole('button', { name: t.revisar.aprobar }).click();
     await expect(page.getByRole('heading', { name: t.revisar.revisarImpacto })).toBeVisible();
     await page.getByRole('button', { name: g.confirmar }).click();
@@ -282,9 +283,7 @@ test.describe('PRU-E2E-BAND', () => {
 
     await page.waitForURL(/\/bandeja\/[0-9a-f-]{36}\?traspaso=1&categoria=/);
     await expect(page.getByText('Elegí la cuenta de este movimiento.')).toBeVisible();
-    await expect(
-      page.getByLabel(g.categoriaDeParte('1'), { exact: true }).locator('option:checked'),
-    ).toHaveText('Supermercado');
+    await expect(elegidaEn(page, g.categoria)).toHaveText('Supermercado');
     // Con la cuenta elegida, «Aprobar» guarda la categoría y aprueba por el camino normal de FT-35
     await elegirEnFila(page, g.cuentaV3, 'T');
     await page.getByRole('button', { name: /^Aprobar/ }).click();

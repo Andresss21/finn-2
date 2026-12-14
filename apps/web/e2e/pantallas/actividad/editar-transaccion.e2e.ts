@@ -230,7 +230,9 @@ test.describe('PRU-E2E-TX edición de una transacción', () => {
     );
     await irAEditar(page, '$40.00');
     await expect(page.locator('[data-dato-fijo="cuenta"]')).toContainText('Ahorro');
-    await expect(page.getByText(/devoluci/i)).toBeVisible();
+    // [CH-307] Con C-49 (CH-279) la fila de la categoría también dice por qué no cambia (E3-16, «cobros o devoluciones»): el motivo de la cuenta
+    // se lee en su dato fijo, como PRU-E2E-TX-506
+    await expect(page.locator('[data-dato-fijo="cuenta"]')).toContainText(/devoluci/i);
   });
 
   test('PRU-E2E-TX-416 [CA-25.6, CB-03] RUTA-/actividad/[transaccionId]/editar al bajar a $10.00 una parte por cobrar con $15.00 cobrados se rechaza con linea_menor_que_eventos y no cambia nada', async ({

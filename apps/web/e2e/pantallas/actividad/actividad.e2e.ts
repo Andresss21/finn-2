@@ -66,11 +66,13 @@ test.describe('PRU-E2E-TX actividad', () => {
     page,
   }) => {
     await preparar(CAFES);
-    await abrir(page, '/actividad');
+    // [CH-305] El filtro de categoría es una fila v3 sin `<option>` (C-45): el id sale de la fila de Cafés en Presupuesto
+    await abrir(page, '/presupuesto');
     const cafes = await page
-      .getByLabel('Categoría')
-      .locator('option', { hasText: 'Cafés' })
-      .getAttribute('value');
+      .locator('[data-fila-categoria]')
+      .filter({ has: page.getByText('Cafés', { exact: true }) })
+      .first()
+      .getAttribute('data-fila-categoria');
     expect(cafes).not.toBeNull();
     await abrir(
       page,
@@ -143,8 +145,9 @@ test.describe('PRU-E2E-TX actividad', () => {
     // En teléfono el botón «Filtros · 1» abre la hoja inferior (ACT-05) y «Ver N resultados» aplica (CH-250)
     await page.getByRole('button', { name: 'Filtros, 1 activos' }).click();
     const hoja = page.getByRole('dialog');
-    // [C-45] La categoría es una fila v3: segmentado o lista propia según cuántas opciones hay (CAMPOS-V3 §6)
-    await elegirEnFila(page, 'Categoría', 'Cafés');
+    // [C-45] La categoría es una fila v3: segmentado o lista propia según cuántas opciones hay (CAMPOS-V3 §6). [CH-305] La de
+    // la hoja: la columna de computadora también tiene la suya
+    await elegirEnFila(hoja, 'Categoría', 'Cafés');
     await hoja.getByRole('button', { name: /^Ver \d+ resultados?$/ }).click();
     await expect(page).toHaveURL(/categoria=/);
     await expect(page).toHaveURL(/tipo=gasto/);

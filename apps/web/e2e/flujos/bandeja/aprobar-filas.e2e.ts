@@ -146,7 +146,7 @@ test.describe('PRU-E2E-BAND', () => {
     // Se aprueba el primero recordando la categoría
     await fila(page, '$20.00').getByRole('link').click();
     await expect(page.getByRole('heading', { level: 1, name: t.revisar.titulo })).toBeVisible();
-    await elegirOpcion(page, g.categoriaDeParte('1'), 'Restaurantes');
+    await elegirOpcion(page, g.categoria, 'Restaurantes');
     await page.getByRole('checkbox', { name: t.revisar.recordar }).check();
     await page
       .locator('main[data-pagina-flujo]')

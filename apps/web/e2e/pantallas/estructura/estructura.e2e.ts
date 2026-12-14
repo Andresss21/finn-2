@@ -4,6 +4,7 @@
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarHidratacion } from '../../ayudas/esperas.ts';
+import { elegidaEn } from '../../ayudas/seleccion-nativa.ts';
 
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { estructura as t } from '../../../src/textos/estructura.ts';
@@ -53,6 +54,9 @@ async function tactilEnMain(page: Page): Promise<void> {
 /** El enlace de edición de una fila, por el nombre accesible del catálogo. */
 const editar = (page: Page, quien: string) =>
   page.getByRole('link', { name: t.editar(quien), exact: true });
+/** [CH-307] «Editar grupo» se nombra «Editar grupo {grupo}»: el nombre contiene el texto visible (WCAG 2.5.3). */
+const editarGrupo = (page: Page, grupo: string) =>
+  page.getByRole('link', { name: t.editarGrupoDe(grupo), exact: true });
 const nombre = (page: Page) => page.getByLabel(t.nombre, { exact: true });
 const crear = (page: Page) => page.getByRole('button', { name: t.crear, exact: true });
 const mover = (page: Page, accion: string) =>
@@ -161,7 +165,7 @@ test.describe('PRU-E2E-CATEG', () => {
   }) => {
     await preparar([{ op: 'OP-07', categoria: 'Activa' }]);
     await abrir(page);
-    await editar(page, 'Gastos').click();
+    await editarGrupo(page, 'Gastos').click();
     // Con categorías activas «Archivar grupo» no se ofrece: queda deshabilitado y dice el motivo (E4-16)
     await expect(page.getByRole('button', { name: t.archivarGrupo, exact: true })).toBeDisabled();
     await expect(page.getByText('Archivá primero todas las categorías de Gastos.')).toBeVisible();
@@ -173,7 +177,7 @@ test.describe('PRU-E2E-CATEG', () => {
       { op: 'OP-09', categoria: 'Otra vieja' },
     ]);
     await abrir(page);
-    await editar(page, 'Gastos').click();
+    await editarGrupo(page, 'Gastos').click();
     await page.getByRole('button', { name: t.archivarGrupo, exact: true }).click();
     await expect(page.getByRole('heading', { name: t.grupoArchivado })).toBeVisible();
   });
@@ -256,7 +260,8 @@ test.describe('PRU-E2E-CATEG', () => {
     await abrir(page, `${RUTA}/categorias/nueva`);
     await expect(nombre(page)).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Pagos de tarjeta' })).toHaveCount(0);
-    await expect(page.getByRole('radio', { name: 'Gastos' })).toBeChecked();
+    // [CH-307] El grupo es una selección v3 (C-45): con un solo grupo elegible, la lista con «Gastos» ya elegido (CH-284)
+    await expect(elegidaEn(page, t.grupo)).toHaveText('Gastos');
     await tactilEnMain(page);
   });
 
@@ -270,9 +275,7 @@ test.describe('PRU-E2E-CATEG', () => {
     await abrir(page);
     await expect(page.getByRole('link', { name: t.agregarCategoria('Gastos') })).toBeVisible();
     await expect(page.getByRole('link', { name: t.nuevoGrupo, exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: t.editar('Gastos'), exact: true })).toHaveText(
-      t.editarGrupo,
-    );
+    await expect(editarGrupo(page, 'Gastos')).toHaveText(t.editarGrupo);
     await expect(mover(page, t.moverCategoria('Supermercado'))).toBeVisible();
     await tactilEnMain(page);
     await page.getByRole('button', { name: t.listo, exact: true }).click();

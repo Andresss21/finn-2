@@ -4,7 +4,7 @@
 // solo comprueba que la pantalla los dibuja (PF-3). La identidad de CA-09.7 la prueba el dominio (PRU-DOM-PRES-106).
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
-import { esperarContenido } from '../../ayudas/esperas.ts';
+import { esperarContenido, irAlDocumentoFinal } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
@@ -187,7 +187,9 @@ test.describe('PRU-E2E-PRES', () => {
     page,
   }) => {
     await sembrarOps(HISTORIAL_ESC05, '2027-02-21');
-    await page.goto(`${RUTA}?periodo=2027-02-22`);
+    // [CH-307] La redirección llega después del primer documento: se espera el final (CH-104), si no la evaluación de las
+    // animaciones muere con «Execution context was destroyed»
+    await irAlDocumentoFinal(page, `${RUTA}?periodo=2027-02-22`);
     await esperarContenido(page);
     await expect(page).toHaveURL(/\/presupuesto$/);
     await expect(page.getByRole('heading', { name: 'Presupuesto', level: 1 })).toBeVisible();
