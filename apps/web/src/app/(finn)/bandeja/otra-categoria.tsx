@@ -1,8 +1,10 @@
 'use client';
 // FT-78 (CA-78.11): «Otra categoría…» termina el arrastre sin aprobar y abre este selector para el movimiento; elegir una
-// categoría ejecuta la misma variante de OP-37 que soltar sobre ella, sin volver a arrastrar. Es una selección nativa
-// agrupada, con las categorías de `destinosArrastre.grupos` (CF-22).
-import { SeleccionNativa, type OpcionNativa } from '../../../componentes/base/seleccion-nativa';
+// categoría ejecuta la misma variante de OP-37 que soltar sobre ella, sin volver a arrastrar. Las categorías son las de
+// `destinosArrastre.grupos` (CF-22), agrupadas. [CH-300] Es la selección v3 (C-45) con su lista propia dentro de la hoja,
+// no el `<select>` del sistema: en el iPhone la lista del sistema abierta sobre la hoja no se desplazaba.
+import { GrupoCampos } from '../../../componentes/base/campo';
+import { SeleccionFila, type OpcionFila } from '../../../componentes/base/seleccion-fila';
 import { Superpuesto } from '../../../componentes/marco/superpuesto';
 import { bandeja } from '../../../textos/bandeja';
 import type { DestinosArrastre } from './arrastre';
@@ -18,18 +20,22 @@ export function OtraCategoria({
   readonly alElegir: (categoriaId: string) => void;
   readonly alCerrar: () => void;
 }) {
-  const opciones: OpcionNativa[] = grupos.flatMap((g) =>
+  const opciones: OpcionFila[] = grupos.flatMap((g) =>
     g.categorias.map((c) => ({ valor: c.id, etiqueta: c.nombre, grupo: g.grupo.nombre })),
   );
   return (
     <Superpuesto titulo={t.titulo} alCerrar={alCerrar}>
-      <SeleccionNativa
-        etiqueta={t.etiqueta}
-        marcador={t.marcador}
-        opciones={opciones}
-        valor=""
-        alCambiar={alElegir}
-      />
+      <GrupoCampos>
+        <SeleccionFila
+          etiqueta={t.etiqueta}
+          marcador={t.marcador}
+          opciones={opciones}
+          valor=""
+          alCambiar={alElegir}
+          soloLista
+          enLinea
+        />
+      </GrupoCampos>
     </Superpuesto>
   );
 }
