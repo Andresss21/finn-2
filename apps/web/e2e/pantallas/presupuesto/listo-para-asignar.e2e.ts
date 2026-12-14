@@ -4,7 +4,7 @@
 // (PRU-PROP-PRES-102).
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
-import { esperarContenido } from '../../ayudas/esperas.ts';
+import { esperarContenido, irAlDocumentoFinal } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import type { Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
@@ -153,7 +153,10 @@ test.describe('PRU-E2E-PRES', () => {
     page,
   }) => {
     await sembrarOps(ESC02, '2027-03-05');
-    await abrir(page, `${RUTA}?historial=61`);
+    // [CH-307] La redirección llega después del primer documento: se espera el final (CH-104), si no la evaluación de las
+    // animaciones muere con «Execution context was destroyed»
+    await irAlDocumentoFinal(page, `${RUTA}?historial=61`);
+    await esperarContenido(page);
     await expect(page).toHaveURL(new RegExp(`${RUTA}$`));
     await abrir(page, `${RUTA}?historial=1`);
     await expect(page).toHaveURL(/historial=1$/);

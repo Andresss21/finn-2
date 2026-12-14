@@ -122,20 +122,21 @@ test.describe('PRU-E2E-ACCESO', () => {
     expect(url.searchParams.get('volver')).toBe('/pruebas/eco');
     expect(url.searchParams.get('motivo')).toBe('sesion-vencida');
     await esperarHidratacion(page);
-    await expect(page.getByText(t.sesionVencida, { exact: true })).toBeVisible();
+    // [CH-307] C-51 (CH-286): el título del aviso en línea lleva antes su tono para lectores («Advertencia: »)
+    await expect(page.getByText(t.sesionVencida)).toBeVisible();
     await expect(page.getByText(`${t.sesionVencidaTexto} ${t.borradorGuardado}`)).toBeVisible();
     expect(await leer(page, BORRADOR_ECO)).toContain('a medio escribir');
 
     // Sin borrador para la ruta de `volver`: solo que la sesión venció.
     await page.goto('/ingresar?volver=%2Fpresupuesto&motivo=sesion-vencida');
     await esperarHidratacion(page);
-    await expect(page.getByText(t.sesionVencida, { exact: true })).toBeVisible();
+    await expect(page.getByText(t.sesionVencida)).toBeVisible();
     await expect(page.getByText(t.sesionVencidaTexto, { exact: true })).toBeVisible();
     await expect(page.getByText(t.borradorGuardado)).toHaveCount(0);
 
     // Sin el motivo explícito no se deduce de `volver` (E2-5): un enlace de una notificación también lo trae.
     await page.goto('/ingresar?volver=%2Fpruebas%2Feco');
     await esperarHidratacion(page);
-    await expect(page.getByText(t.sesionVencida, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(t.sesionVencida)).toHaveCount(0);
   });
 });

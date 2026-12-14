@@ -109,8 +109,8 @@ test.describe('PRU-E2E-BAND', () => {
     await elegirEnFila(page, g.cuentaV3, 'Ahorro');
     await page.getByLabel(g.fecha, { exact: true }).fill('2027-02-10');
     await page.getByRole('textbox', { name: t.revisar.monto, exact: true }).fill('12.50');
-    await page.getByRole('textbox', { name: g.montoDeParte('1') }).fill('12.50');
-    await elegirOpcion(page, g.categoriaDeParte('1'), 'Supermercado');
+    // [CH-305] Con «Una», la categoría lleva el gasto entero (C-49)
+    await elegirOpcion(page, g.categoria, 'Supermercado');
     await page.getByRole('button', { name: t.revisar.aprobar }).click();
 
     await expect(page.getByTestId('resultado')).toContainText('$12.50');

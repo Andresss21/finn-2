@@ -4,6 +4,7 @@
 import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
+import { elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import type { Page } from '@playwright/test';
@@ -43,6 +44,8 @@ test.describe('PRU-E2E-META flujo de nueva meta', () => {
     await abrir(page, '/metas');
     await page.getByRole('link', { name: 'Crear una meta' }).click();
     await esperarContenido(page);
+    // [CH-307] Sin `?categoria=` ninguna viene elegida (CH-289): «Crear meta» queda apagado hasta elegirla (C-45 §11)
+    await elegirOpcion(page, 'Categoría', 'Viaje');
     await page.getByRole('radio', { name: 'Para una fecha' }).click();
     await page.getByLabel('Monto de la meta').fill('600');
     await page.getByLabel('Fecha objetivo', { exact: true }).fill('01/01/2027');

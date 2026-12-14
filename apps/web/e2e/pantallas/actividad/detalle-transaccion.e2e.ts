@@ -50,7 +50,7 @@ test.describe('PRU-E2E-TX detalle de una transacción', () => {
     await page.goto('/bandeja');
     await esperarContenido(page);
     await page.locator('[data-movimiento]').getByRole('link').click();
-    await elegirOpcion(page, g.categoriaDeParte('1'), 'Super');
+    await elegirOpcion(page, g.categoria, 'Super');
     await page.getByRole('button', { name: b.revisar.aprobar }).click();
     await expect(page.getByTestId('resultado')).toBeVisible();
 
