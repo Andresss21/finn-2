@@ -49,6 +49,8 @@
   --duracion-confirmacion: 650ms;
   /* [CH-278] C-50: lo que se ve la etiqueta de resultado antes de irse sola; la interfaz lo lee, no lo escribe. */
   --duracion-aviso: 3000ms;
+  /* [CH-304] C-52 §8: el paso entre las barras del historial del detalle de categoría. */
+  --retardo-barras: 30ms;
   --capa-marco: 10;
   --capa-superpuesto: 40;
   --capa-aviso: 50;

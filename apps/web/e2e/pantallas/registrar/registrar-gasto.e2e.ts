@@ -6,6 +6,7 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
+import { elegidaEn, elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { revisarTactil } from '../../ayudas/tactil.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { formularios } from '../../../src/textos/formularios.ts';
@@ -77,27 +78,20 @@ async function abrir(page: Page, ruta: string): Promise<void> {
 }
 
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
-// [CH-276, CH-277] Los campos v3 (C-45 §4.8, C-49): el total es el billete «Total»; la cuenta, con 3 cuentas o menos, un segmentado
-// en su fila (CA-K3-6); la categoría, una lista propia; las personas, chips; los montos de cada fila se nombran «Monto para …».
+// [CH-276, CH-277] Los campos v3 (C-45 §4.8, C-49): el total es el billete «Total»; las personas, chips; los montos de cada fila se
+// nombran «Monto para …». [CH-307] La cuenta y, con «Una», la categoría siguen CAMPOS-V3 §6 (CH-280, CH-284): con 2 o 3 opciones un
+// segmentado y, con una sola o más de 3, la lista; `elegirOpcion` elige en cualquiera de las dos. Con «Varias», cada fila es lista.
 const total = (page: Page) => campo(page, t.totalV3);
 const comercio = (page: Page) => page.getByLabel(t.comercio);
-const elegirCuenta = async (page: Page, nombre: string): Promise<void> => {
-  await page
-    .getByRole('radiogroup', { name: t.cuentaV3 })
-    .getByRole('radio', { name: nombre })
-    .click();
-};
+const elegirCuenta = (page: Page, nombre: string) => elegirOpcion(page, t.cuentaV3, nombre);
 const opcion = (page: Page, nombre: string) =>
   page
     .getByRole('option')
     .filter({ has: page.locator('.campo-opcion-nombre', { hasText: new RegExp(`^${nombre}$`) }) });
-const disparadorDeCategoria = (page: Page) =>
-  page.getByRole('button', { name: new RegExp(`^${t.categoria} `) }).first();
+/** Con «Una», la categoría elegida, como texto (el valor del disparador o el radio marcado). */
+const categoriaElegida = (page: Page) => elegidaEn(page, t.categoria);
 /** Con «Una», la categoría del gasto (o de tu parte). */
-async function categoria(page: Page, nombre: string): Promise<void> {
-  await disparadorDeCategoria(page).click();
-  await opcion(page, nombre).click();
-}
+const categoria = (page: Page, nombre: string) => elegirOpcion(page, t.categoria, nombre);
 /** «Varias»: la primera queda como «Lo que queda»; cada otra se elige en su fila (la lista abre sola) y lleva su monto. */
 async function varias(
   page: Page,
@@ -309,7 +303,7 @@ test.describe('PRU-E2E-TX', () => {
     await expect(page).toHaveURL(/\/registrar\/gasto$/);
     await expect(page.getByRole('heading', { name: t.tituloGasto, level: 1 })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(campo(page, t.total)).toBeVisible();
+    await expect(total(page)).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/registrar$/);
     await expect(page.getByRole('heading', { name: t.titulo, level: 1 })).toBeVisible();
@@ -429,10 +423,10 @@ test.describe('PRU-E2E-TX', () => {
     await comercio(page).fill('Mercado');
     // [CH-277] la sugerencia llena «Una» si está vacía y nunca cambia una categoría elegida (C-49 §1)
     await expect(page.getByTestId('sugerencia')).toHaveText(base.sueleIrA('Super'));
-    await expect(disparadorDeCategoria(page)).toContainText('Super');
+    await expect(categoriaElegida(page)).toHaveText('Super');
     await comercio(page).fill('Otro sitio');
     await expect(page.getByTestId('sugerencia')).toHaveCount(0);
-    await expect(disparadorDeCategoria(page)).toContainText('Super');
+    await expect(categoriaElegida(page)).toHaveText('Super');
   });
 
   test('PRU-E2E-TX-394 [CA-21.12, AV-01] un gasto de $148.60 con 3 líneas en el período activo se guarda sin previsualizar y dice "Guardado: PRICESMART · $148.60 · T · 3 líneas" con un enlace a cada categoría, y con la fecha en un período cerrado primero pide confirmar con el aviso', async ({
@@ -560,8 +554,15 @@ test.describe('PRU-E2E-TX', () => {
     if ((page.viewportSize()?.width ?? 0) >= 1024) {
       expect(Math.abs((boton?.x ?? 0) - (lineas?.x ?? 99))).toBeLessThan(2);
     } else {
-      expect((boton?.y ?? 0) + (boton?.height ?? 0)).toBeGreaterThan(alto - 40);
+      // [CH-307] Apagado, el botón lleva debajo su motivo (C-45 §11, CH-268): lo que toca el borde es el pie fijo que lo contiene
+      const pie = await page
+        .locator('[data-pagina-flujo] > .sticky.bottom-0')
+        .filter({ has: guardar(page) })
+        .boundingBox();
+      expect((pie?.y ?? 0) + (pie?.height ?? 0)).toBeGreaterThan(alto - 2);
+      expect((pie?.y ?? 0) + (pie?.height ?? 0)).toBeLessThanOrEqual(alto);
       expect((boton?.y ?? 0) + (boton?.height ?? 0)).toBeLessThanOrEqual(alto);
+      expect(boton?.y ?? 0).toBeGreaterThanOrEqual(pie?.y ?? alto);
     }
   });
 

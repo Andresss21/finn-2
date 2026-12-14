@@ -1,7 +1,7 @@
 // tools/humo/funcion-carga/api/carga.mjs — la función temporal de H-09 (04 §17.2, BE-58; 04 §5.6 [R1]). Se despliega
-// en Vercel (`iad1`) solo durante el paso y mide desde ahí la carga completa del motor: las 18 consultas de 04 §5.2
-// contra el esquema `humo`, `veces` cargas seguidas en una transacción de lectura como la de `leer()` (04 §5.1), con
-// los milisegundos y los bytes de cada una. POST con { url, consultas, veces } y la cabecera `x-humo-llave`: la URL
+// en Vercel (`iad1`) solo durante el paso y mide desde ahí la carga completa del motor: las 18 consultas por tabla
+// de 04 §5.2 (`consultaDe`, por columnas [CH-302]) contra el esquema `humo`, `veces` cargas seguidas en una
+// transacción de lectura como la de `leer()` (04 §5.1), con los milisegundos y los bytes de cada una. POST con { url, consultas, veces } y la cabecera `x-humo-llave`: la URL
 // (finn_app por el pooler) viaja en el cuerpo, por HTTPS, y nunca queda guardada en Vercel.
 // `preparar.ts despliegue` reemplaza LLAVE por la de esta ejecución; `preparar.ts local` usa `crear` sin desplegar.
 import { Buffer } from 'node:buffer';
@@ -29,10 +29,11 @@ export function crear(Client, llave) {
         const ms = performance.now() - inicio;
         const bytes = Object.values(textos).reduce((s, t) => s + Buffer.byteLength(t), 0);
         cargas.push({ ms: Math.round(ms), bytes });
-        // Fuera de la medición: las filas por tabla de la primera carga
+        // Fuera de la medición: las filas por tabla de la primera carga (por columnas, CH-302: el largo de la
+        // primera; sin filas, null)
         if (i === 0)
           filas = Object.fromEntries(
-            Object.entries(textos).map(([t, s]) => [t, JSON.parse(s).length]),
+            Object.entries(textos).map(([t, s]) => [t, JSON.parse(s)[0]?.length ?? 0]),
           );
       }
       return globalThis.Response.json({

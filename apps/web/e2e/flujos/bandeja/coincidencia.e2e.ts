@@ -87,7 +87,7 @@ test.describe('PRU-E2E-BAND', () => {
     await expect(page.getByText(t.revisar.coincidencia).first()).toBeVisible();
 
     // Netflix no tiene historial: la categoría se elige en el flujo y «Confirmar» la guarda antes (OP-36)
-    await elegirOpcion(page, g.categoriaDeParte('1'), 'Super');
+    await elegirOpcion(page, g.categoria, 'Super');
     await page.getByRole('button', { name: t.revisar.confirmarCoincidencia }).click();
 
     await expect(page.getByTestId('resultado')).toBeVisible();

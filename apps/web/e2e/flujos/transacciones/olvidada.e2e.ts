@@ -6,6 +6,7 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido, esperarHidratacion } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
+import { elegirOpcion } from '../../ayudas/seleccion-nativa.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import { impactoLineas as impacto } from '../../../src/textos/formularios.ts';
 import { inicio as ti } from '../../../src/textos/inicio.ts';
@@ -81,17 +82,6 @@ async function preparar(hoy: string, estadoInicial: Op[]): Promise<void> {
 }
 
 const campo = (page: Page, etiqueta: string) => page.getByLabel(etiqueta, { exact: true });
-/** La cuenta y el destino de la línea son selecciones nativas del export (K2, S5): se elige por el nombre de la opción. */
-const elegir = async (page: Page, etiqueta: string, nombre: string): Promise<void> => {
-  const control = campo(page, etiqueta);
-  // React pone el valor del estado al hidratar el control: un cambio hecho antes se perdería (los campos de texto lo repiten, este no)
-  await expect
-    .poll(() =>
-      control.evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps$'))),
-    )
-    .toBe(true);
-  await control.selectOption({ label: nombre });
-};
 const lpa = (page: Page) => page.locator('[data-resumen-lpa] [data-centavos]').first();
 const fila = (page: Page, nombre: string) =>
   page.locator('[data-fila-categoria]').filter({ hasText: nombre });
@@ -109,11 +99,11 @@ async function registrar(
     datos.periodo === undefined ? '/registrar/gasto' : `/registrar/gasto?periodo=${datos.periodo}`,
   );
   await esperarHidratacion(page);
-  await elegir(page, t.cuenta, datos.cuenta);
+  // [CH-305] Los campos v3 (C-45 §4.8, C-49): el billete «Total», la cuenta y, con «Una», la categoría del gasto entero.
+  await campo(page, t.totalV3).fill(datos.total);
+  await elegirOpcion(page, t.cuentaV3, datos.cuenta);
   await campo(page, t.fecha).fill(datos.fecha);
-  await campo(page, t.total).fill(datos.total);
-  await campo(page, t.montoDeParte('1')).fill(datos.total);
-  await elegir(page, t.categoriaDeParte('1'), datos.categoria);
+  await elegirOpcion(page, t.categoria, datos.categoria);
   await page.getByRole('button', { name: /^Guardar/ }).click();
 }
 

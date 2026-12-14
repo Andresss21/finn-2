@@ -5,7 +5,7 @@ import { expect, test, sembrar } from '../../configuracion/semilla.ts';
 import { entrarAal2 } from '../../ayudas/sesion.ts';
 import { esperarContenido } from '../../ayudas/esperas.ts';
 import { esperarMonto } from '../../ayudas/montos.ts';
-import { elegirEnFila } from '../../ayudas/seleccion-nativa.ts';
+import { elegidaEn, elegirEnFila } from '../../ayudas/seleccion-nativa.ts';
 import { fijarRelojServidor } from '../../../../../tools/pruebas/e2e/reloj.ts';
 import type { Escenario, Op } from '../../../../../packages/dominio/escenarios/tipos.ts';
 import type { Page } from '@playwright/test';
@@ -104,7 +104,8 @@ test.describe('PRU-E2E-PRES', () => {
     await page.getByRole('link', { name: 'Mover dinero' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await elegir(page, 'Sacar de', 'Super');
-    await expect(page.getByRole('dialog')).toContainText('Disponible $80.00');
+    // [CH-305] Con dos categorías el origen es un segmentado (CAMPOS-V3 §6, CH-271), que no dibuja el Disponible (CH-280)
+    await expect(elegidaEn(page.getByRole('dialog'), 'Sacar de')).toHaveText('Super');
     await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await esperarMonto(montoDeFila(page, 'Super', 0), 8000);
