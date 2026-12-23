@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { decodificar, leerEstado } from './index';
 
 const enc = new TextEncoder();
@@ -217,4 +218,33 @@ describe('PRU-DOM-CONC', () => {
       fila: 5,
     });
   });
+});
+
+describe('CONC-BAC-tarjeta con muestras reales (TU-13)', () => {
+  const muestra = (n: string): Uint8Array =>
+    new Uint8Array(readFileSync(new URL(`../pruebas/muestras/${n}`, import.meta.url)));
+
+  for (const [archivo, corte, saldo, anterior] of [
+    ['bac_tarjeta-01.csv', '2026-10-21', -116_097, -144_199],
+    ['bac_tarjeta-02.csv', '2026-10-21', -33_977, -47_112],
+  ] as const) {
+    it(`PRU-DOM-CONC-102 [CA-43.10] ${archivo}: fecha de corte, saldo al corte y movimientos que cuadran`, () => {
+      const r = leerEstado(muestra(archivo));
+      if ('error' in r) throw new Error(JSON.stringify(r));
+      expect(r.formato).toBe('bac_tarjeta');
+      expect(r.fechaEstado).toBe(corte);
+      expect(r.saldoFinal).toBe(saldo);
+      expect(r.movimientos.length).toBeGreaterThan(0);
+      expect(r.movimientos.every((m) => m.monto !== 0)).toBe(true);
+      expect(r.movimientos.some((m) => m.descripcion === 'Previous balance')).toBe(false);
+      expect(r.movimientos.map((m) => m.indice)).toEqual(r.movimientos.map((_, i) => i));
+      // La bonificación sin fecha va al corte y el interés del pie entra como movimiento.
+      const bonif = r.movimientos.find((m) => m.descripcion.startsWith('BONIFICACION'));
+      expect(bonif?.fecha).toBe(r.fechaEstado);
+      expect(bonif?.monto).toBeGreaterThan(0);
+      expect(r.movimientos.at(-1)?.descripcion).toBe('INTERESES DEL PERIODO');
+      const suma = r.movimientos.reduce<number>((s, m) => s + m.monto, anterior);
+      expect(suma).toBe(saldo);
+    });
+  }
 });
