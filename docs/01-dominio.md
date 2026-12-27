@@ -826,6 +826,7 @@ Una meta de una categoría archivada se conserva, pero no se evalúa. [Propio]
 **5.0.2 Recálculo.** Ninguna operación escribe derivados. Después de cada operación, todos los derivados son los de la sección 4. [R1, P4]
 
 **5.0.3 Impacto retroactivo (C3).** Si una operación cambia un hecho con fecha en un período cerrado, o mueve un hecho entre períodos (I6):
+- **[CH-313]** Cambiar solo el estado bancario o la conciliación de una transacción (OP-30, OP-47, OP-53) no cambia montos ni fechas: no es retroactivo.
 - Finn calcula, antes de confirmar, la variación en el período activo: Δ LPA, Δ Disp(c, A) de cada categoría afectada, Δ S(t), Δ RE(t) y Δ de la reducción proyectada de LPA al cierre. **[CH-246]** Junto a cada Δ de LPA, Disp(c, A), S(t) y RE(t), su valor antes y después de la operación, de modo que después − antes = Δ.
 - Muestra ese impacto y, después de confirmar, emite el aviso AV-01.
 - No crea ajustes automáticos ni desbloquea asignaciones.

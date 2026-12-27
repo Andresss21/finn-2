@@ -50,7 +50,7 @@ const leido = (clasificacion: object) => ({
   yaAplicada: false as const,
   avisos: [],
 });
-function montar(iniciar: ReturnType<typeof vi.fn>, agregar = vi.fn()) {
+function montar(iniciar: ReturnType<typeof vi.fn>, agregar = vi.fn(), terminar = vi.fn()) {
   const nodo = document.createElement('div');
   document.body.append(nodo);
   const raiz = createRoot(nodo);
@@ -58,7 +58,7 @@ function montar(iniciar: ReturnType<typeof vi.fn>, agregar = vi.fn()) {
   raiz.render(
     <FormularioConciliar
       iniciar={iniciar as never}
-      terminar={vi.fn()}
+      terminar={terminar as never}
       agregar={agregar as never}
       cuentaId="c1"
       cuenta="BAC"
@@ -163,5 +163,32 @@ describe('PRU-CMP-CONC-901 retomar la conciliación', () => {
     expect(fila.querySelectorAll('button')).toHaveLength(1);
     boton(fila, t.agregarIgual)?.click();
     await expect.poll(() => boton(fila, t.agregar)).toBeDefined();
+  });
+
+  it('PRU-CMP-CONC-904 [CA-43.2] si el servidor pide confirmar al terminar, la pantalla lo dice y deja terminar', async () => {
+    const pide = {
+      ok: false,
+      error: {
+        ...{ categoria: 'REQUIERE_CONFIRMACION', codigo: 'requiere_confirmacion', mensaje: '' },
+        previsualizacion: { revisionVista: 'r', huellaImpacto: 'h', avisos: [] },
+      },
+    };
+    const terminar = vi.fn((e: { huellaImpacto?: string }) =>
+      Promise.resolve(
+        e.huellaImpacto === 'h'
+          ? { ok: true, valor: { id: 'k' }, yaAplicada: false, avisos: [] }
+          : pide,
+      ),
+    );
+    const nodo = montar(
+      vi.fn(() => Promise.resolve(leido({}))),
+      vi.fn(),
+      terminar,
+    );
+    await subir(nodo);
+    boton(nodo, t.terminar)?.click();
+    await expect.poll(() => boton(nodo, t.confirmarTerminar)).toBeDefined();
+    boton(nodo, t.confirmarTerminar)?.click();
+    await expect.poll(() => nodo.querySelector('[data-testid=resultado]')).not.toBeNull();
   });
 });

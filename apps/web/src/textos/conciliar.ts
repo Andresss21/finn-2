@@ -80,5 +80,7 @@ export const conciliar = {
   ajusteGasto: (monto: string) =>
     `Tu banco muestra ${monto} menos. Podés registrar un gasto de ${monto} como ajuste.`,
   crearAjuste: 'Crear el ajuste',
+  confirmarTerminar: 'Terminar igual',
+  confirmarTerminarNota: 'Al terminar cambian los números de un período cerrado.',
   vencida: 'Volvé a subir el archivo: si es el mismo, se restauran tus marcas.',
 } as const;
