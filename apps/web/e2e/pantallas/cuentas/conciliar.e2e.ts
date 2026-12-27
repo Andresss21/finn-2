@@ -304,7 +304,9 @@ test.describe('PRU-E2E-CONC conciliar con estado de cuenta', () => {
       await page.getByRole('option').filter({ hasText: 'Super' }).first().click();
     }
     await filaD.getByRole('button', { name: t.agregar, exact: true }).click();
-    await expect(filaD).toContainText(t.agregadoComo.gasto);
+    // Se vuelve a clasificar sola: D pasa a las coincidencias
+    await expect(coincidencias(page)).toHaveCount(3);
+    await expect(filaD).toHaveCount(0);
     await abrir(page, '/actividad');
     await page.locator('[data-fila-transaccion]').filter({ hasText: 'COMPRA D' }).first().click();
     await expect(page.getByText(tx.desde('Importada'))).toBeVisible();
@@ -363,5 +365,36 @@ test.describe('PRU-E2E-CONC conciliar con estado de cuenta', () => {
       conciliacion.locator('[data-diferencia="actual"] [data-centavos]'),
     ).toHaveAttribute('data-centavos', '500');
     await expect(conciliacion.locator('[data-cambio-posterior]')).toHaveCount(1);
+  });
+
+  test('PRU-E2E-CONC-901 [CA-43.7] al corregir una transacción desde Conciliar se vuelve a la misma conciliación, ya actualizada y sin subir el archivo otra vez', async ({
+    page,
+  }) => {
+    await abrir(page, conciliar);
+    await subir(page, CSV);
+    const enFinn = page.locator('[data-solo-en-finn]');
+    await enFinn.getByRole('link', { name: t.editar }).click();
+    await page.getByRole('textbox', { name: g.totalV3, exact: true }).fill('10');
+    await page.getByRole('button', { name: tx.guardar }).click();
+    // C pasó a $10.00 el 10 de febrero: ahora es la compra D del estado
+    await expect(page).toHaveURL(new RegExp(`${conciliar}$`));
+    await expect(coincidencias(page)).toHaveCount(3);
+    await expect(page.getByText(t.cuadra)).toBeVisible();
+    await expect(enFinn).toHaveCount(0);
+  });
+
+  test('PRU-E2E-CONC-902 [CA-43.7] al eliminar desde Conciliar lo que sobra en Finn se vuelve a la misma conciliación, sin esa transacción', async ({
+    page,
+  }) => {
+    await abrir(page, conciliar);
+    await subir(page, CSV);
+    const enFinn = page.locator('[data-solo-en-finn]');
+    await enFinn.getByRole('link', { name: t.eliminar }).click();
+    await page.getByRole('button', { name: tx.verCambios }).click();
+    await page.getByRole('button', { name: tx.eliminar }).click();
+    await expect(page).toHaveURL(new RegExp(`${conciliar}$`));
+    await expect(coincidencias(page)).toHaveCount(2);
+    await expect(enFinn).toHaveCount(0);
+    await expect(page.getByText(t.diferencia('−$10.00'))).toBeVisible();
   });
 });

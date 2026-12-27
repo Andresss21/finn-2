@@ -16,7 +16,8 @@ export function op46(
   if (m === undefined)
     throw new TypeError(`OP-46: movimiento ${x.movimientoIndice} fuera de la carga`);
   const movimientoIndice = m.indice;
-  const par = clasificarConciliacion(antes, x.cuentaId, x.estado).coincidencias.find(
+  const { coincidencias, yaRegistrados } = clasificarConciliacion(antes, x.cuentaId, x.estado);
+  const par = [...coincidencias, ...yaRegistrados].find(
     (p) => p.movimientoIndice === movimientoIndice,
   );
   if (par !== undefined)

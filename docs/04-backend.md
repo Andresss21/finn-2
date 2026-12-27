@@ -3659,6 +3659,13 @@ Verificado con PapaParse 5.7.0 sobre un mismo contenido con tildes, `Ñ` y un ca
 - **[CH-201]** Cada transacción de una coincidencia o de solo en Finn va con su detalle: `transaccionId`, `fecha`, `comercio`, `monto` (el efecto en la cuenta, el mismo que usa el criterio) y `estadoBancario`, tomados de las filas de los hechos de la instantánea. Las coincidencias van en el orden de los movimientos; solo en Finn, en el orden de las candidatas (clave de orden, después `secuencia` e id).
 - Además devuelve el **saldo de Finn a `fechaEstado`** (`saldo(cuenta, fechaEstado)`) y la diferencia propuesta (saldo final del estado − saldo de Finn), que será la diferencia aceptada si se termina sin cambios (OP-47).
 
+**[CH-312]** **El estado de cuenta decide el corte.** El banco corta durante el día y aplica después: en el borde, la fecha no dice a qué corte pertenece una compra. En una tarjeta con CSV:
+- **Siguiente corte:** una compra (efecto negativo) con fecha en [`fechaEstado` − 2 días, `fechaEstado`] que no coincide con el estado, no está conciliada con este corte o uno anterior y no es el ajuste de AV-21 no cuenta en el saldo de Finn. La misma regla vale en la diferencia aceptada de OP-47 (con las marcadas) y en la diferencia actual (DM-8). OP-53 no cambia.
+- **Corte anterior:** lo que no coincide y tiene fecha ≤ `fechaEstado` − 1 mes va aparte, no en «solo en Finn», mientras ese corte no se haya conciliado con CSV.
+- **Pagos:** un `pago_tarjeta` coincide con hasta 10 días de diferencia. Un movimiento cuya transacción ya se concilió (un pago, este mismo corte o una verificación de saldo) va en `yaRegistrados`: OP-46 no lo agrega otra vez.
+- **Ya en el saldo:** un abono sin pareja que, agregado, alejaría la diferencia de cero va también en `yaEnSaldo`; la pantalla no lo propone. `diferenciaPrevia` es la parte de la diferencia que no explica ningún movimiento de las listas.
+- **Pantalla (05 §4.11):** el borrador guarda el CSV en el `sessionStorage` de la pestaña (hasta 512 KB; se borra al terminar y al salir de la sesión) y se vuelve a clasificar solo al volver de editar o eliminar, y después de agregar. Un abono se agrega como pago desde una cuenta (OP-23) o como entrada (OP-27b).
+
 **Reclasificación.** OP-46 y OP-47 vuelven a clasificar con los hechos del momento: si entre la subida y la confirmación cambió algo (otra transacción, una edición), el resultado lo refleja, y OP-47 rechaza los pares que ya no cumplen el criterio (`coincidencia_no_valida`). *Alternativa descartada:* confiar en la clasificación firmada; la firma garantiza el contenido del estado de cuenta, no el estado de Finn.
 
 ### 9.6 Carga firmada (BE-49, P4-14)

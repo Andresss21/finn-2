@@ -811,7 +811,7 @@ Una meta de una categoría archivada se conserva, pero no se evalúa. [Propio]
 | Autodescarte [H12] | Texto idéntico, carácter por carácter, al de otro SMS recibido en los 10 minutos anteriores. |
 | Emparejamiento [M2, supuesto 8] | Misma cuenta; diferencia de monto ≤ la tolerancia de la programada; diferencia de fechas ≤ 5 días; ocurrencia pendiente, o registrada y todavía sin emparejar. Si hay varias candidatas: la de fecha más cercana, después la de menor diferencia de monto, después la de fecha esperada más antigua. [Propio] |
 | Posible duplicado [P16, supuesto 9] | Hay una transacción o un movimiento no descartado con la misma cuenta, el mismo monto, una diferencia de fechas ≤ 1 día y texto distinto. |
-| Coincidencia de conciliación [supuesto 10] | Misma cuenta, mismo monto y diferencia de fechas ≤ 3 días. La relación es 1 a 1: se elige la fecha más cercana y, si empatan, la clave de orden más antigua. |
+| Coincidencia de conciliación [supuesto 10] | Misma cuenta, mismo monto y diferencia de fechas ≤ 3 días. La relación es 1 a 1: se elige la fecha más cercana y, si empatan, la clave de orden más antigua. **[CH-312]** El pago de una tarjeta admite 10 días; el borde del corte, en 04 §9.5. |
 | Regla de comercio | El patrón está contenido en el comercio, sin distinguir mayúsculas. Si aplican varias, gana la de patrón más largo. Se ignoran las reglas que apuntan a categorías archivadas. [Propio] |
 | Sugerencia por historial | Si ninguna regla aplica: la categoría de la línea única más reciente de una transacción aprobada con el mismo comercio (comparado sin mayúsculas ni espacios repetidos) y una categoría activa. [documento base §15, Propio] |
 

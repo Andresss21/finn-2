@@ -38,6 +38,8 @@ export interface PropsFormularioActividadEliminar {
   readonly nombre: string;
   /** El detalle al que se vuelve al cancelar (con su `?volver=`). */
   readonly detalle: string;
+  /** Se abrió desde Conciliar: al cancelar y al terminar se vuelve ahí. */
+  readonly origen?: string;
   /** Los eventos vinculados de sus partes. */
   readonly eventos: readonly {
     readonly clave: string;
@@ -75,20 +77,23 @@ export function FormularioActividadEliminar(p: PropsFormularioActividadEliminar)
     (payload) => accion({ ...(payload as object), ...(entrada ?? { transaccionId }) }),
     [accion, transaccionId, entrada],
   );
+  const padre = p.origen ?? detalle;
   const operacion = useOperacion({ accion: enviar, previsualizarPrimero: true });
   const { estado, error: fallo } = operacion;
   const vista = (operacion.previsualizacion ?? {}) as Vista;
 
   if (estado === 'listo')
     return (
-      <PaginaFlujoDeRuta titulo={x.titulo} rutaPadre={detalle}>
-        <CerrarFlujoAlMontar rutaPadre={entrada === undefined ? RUTA_AL_TERMINAR : detalle} />
+      <PaginaFlujoDeRuta titulo={x.titulo} rutaPadre={padre}>
+        <CerrarFlujoAlMontar
+          rutaPadre={p.origen ?? (entrada === undefined ? RUTA_AL_TERMINAR : detalle)}
+        />
       </PaginaFlujoDeRuta>
     );
 
   if (estado === 'confirmando')
     return (
-      <PaginaFlujoDeRuta titulo={x.titulo} rutaPadre={detalle}>
+      <PaginaFlujoDeRuta titulo={x.titulo} rutaPadre={padre}>
         <ConfirmacionImpactoDeVista
           titulo={t.revisar}
           {...(operacion.impactoCambio ? { nota: formularios.impactoCambio } : {})}
@@ -104,7 +109,7 @@ export function FormularioActividadEliminar(p: PropsFormularioActividadEliminar)
     );
 
   return (
-    <PaginaFlujoDeRuta titulo={x.titulo} rutaPadre={detalle}>
+    <PaginaFlujoDeRuta titulo={x.titulo} rutaPadre={padre}>
       <div className="flex flex-col gap-5">
         {bloqueo !== undefined ? (
           <>

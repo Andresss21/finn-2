@@ -89,7 +89,12 @@ export async function LectorActividadEditar({
                 ...(archivada ? { datos: { cuenta: c.cuentasArchivadas[0]?.nombre ?? '' } } : {}),
               }) ?? '',
           })}
-      detalle={`/actividad/${transaccionId}${volverA === undefined ? '' : `?volver=${encodeURIComponent(volverA)}`}`}
+      // Desde Conciliar se vuelve directo a la conciliación, sin pasar por el detalle
+      detalle={
+        volverA?.endsWith('/conciliar') === true
+          ? volverA
+          : `/actividad/${transaccionId}${volverA === undefined ? '' : `?volver=${encodeURIComponent(volverA)}`}`
+      }
       accion={editarTransaccion}
     />
   );

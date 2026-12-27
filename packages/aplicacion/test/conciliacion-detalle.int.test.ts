@@ -78,7 +78,11 @@ describe('PRU-INT-CONC', () => {
           ...{ comercio: null, monto: 250, estadoBancario: 'pendiente' },
         },
       ],
+      yaRegistrados: [],
       soloEnEstado: [],
+      yaEnSaldo: [],
+      siguienteCorte: [],
+      corteAnterior: [],
       // En el orden de la clave de orden: el cobro del 1 de febrero y la cuota del 2
       soloEnFinn: [
         {
@@ -93,6 +97,7 @@ describe('PRU-INT-CONC', () => {
       // $1,000.00 + $10.00 + $2.50 − $12.50 − $20.00 − $10.00 − $50.00 − $37.19 al 4 de febrero
       saldoFinn: 88_281,
       diferencia: 10_531, // $988.12 − $882.81
+      diferenciaPrevia: 6_531, // sin los dos «solo en Finn»: $105.31 + $10.00 − $50.00
     });
     // Cada dato es el de la fila guardada y su efecto en E1
     const { coincidencias, soloEnFinn } = r.valor.clasificacion;

@@ -2,7 +2,6 @@
 // del motor (`desgloseAlPagar`, `bancoAgricola`); las tablas [H] (instituciones, cambios posteriores)
 // llegan como parámetro.
 import { cicloDeFacturacion, desgloseAlPagar } from '../calculo/patrimonio';
-import { saldoAl } from '../calculo/saldos';
 import type {
   CambioPosterior,
   Cuenta,
@@ -22,6 +21,7 @@ import type { FechaLocal } from '../valores/fecha-local';
 import { claveDe, filaDe, indice, paginar, type TransaccionFila } from './actividad';
 import { nombres, periodoDto } from './comunes';
 import { proxima } from './cuentas';
+import { diferenciaDe } from './conciliacion';
 import { puntosBasicos } from './reportes/comunes';
 
 /** Lo que no está en los hechos del motor: tablas [H]. */
@@ -48,11 +48,9 @@ export const institucionDe = (a: Auxiliares, k: Cuenta): { institucion?: string 
   return x === undefined ? {} : { institucion: x.nombre };
 };
 
-/** DM-8: saldo según el estado − saldo(cuenta, fecha del estado), siempre recalculada. */
-export const diferenciaActual = (
-  i: Instantanea,
-  c: { readonly cuentaId: Uuid; readonly fechaEstado: FechaLocal; readonly saldoEstado: Centavos },
-): Centavos => Centavos.restar(c.saldoEstado, saldoAl(i.hechos, c.cuentaId, c.fechaEstado));
+/** DM-8: saldo según el estado − saldo de Finn a esa fecha, siempre recalculada (`diferenciaDe`). */
+export const diferenciaActual = (i: Instantanea, c: Parameters<typeof diferenciaDe>[1]): Centavos =>
+  diferenciaDe(i.hechos, c);
 
 /** Las cuotas y abonos registrados del préstamo, con su desglose (Anexo A.1). */
 export function pagosDe(i: Instantanea, cuentaId: Uuid): PagoPrestamo[] {
