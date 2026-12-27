@@ -535,6 +535,19 @@ export function FormularioConciliar({
                   : ''}
               </AvisoEnLinea>
             )}
+            {fin.estado === 'confirmando' ? (
+              <AvisoEnLinea
+                estado="advertencia"
+                aparecioDespues
+                accion={
+                  <Boton variante="secundaria" onClick={() => void fin.confirmar()}>
+                    {t.confirmarTerminar}
+                  </Boton>
+                }
+              >
+                {t.confirmarTerminarNota}
+              </AvisoEnLinea>
+            ) : null}
             <div className="flex gap-3">
               <Boton
                 enviando={fin.estado === 'enviando'}

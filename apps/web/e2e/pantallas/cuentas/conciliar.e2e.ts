@@ -397,4 +397,12 @@ test.describe('PRU-E2E-CONC conciliar con estado de cuenta', () => {
     await expect(enFinn).toHaveCount(0);
     await expect(page.getByText(t.diferencia('−$10.00'))).toBeVisible();
   });
+
+  test('PRU-E2E-CONC-903 [CA-43.2] al terminar en marzo un estado con compras de febrero, ya cerrado, termina sin pedir confirmación', async ({
+    page,
+  }) => {
+    fijarRelojServidor('2027-03-02T10:00:00-06:00');
+    await conciliarConAyB(page);
+    await expect(page.getByRole('link', { name: t.crearAjuste })).toBeVisible();
+  });
 });

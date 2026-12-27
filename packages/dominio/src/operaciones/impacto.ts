@@ -71,6 +71,13 @@ function fechaEn({ hechos: h }: Instantanea, tabla: string, id: string): FechaLo
   return h.transacciones.find((t) => t.id === tx)?.fecha;
 }
 
+/** [CH-313] Marcar el estado bancario (OP-30, OP-47, OP-53) no cambia montos ni fechas: no es retroactivo. */
+const SOLO_BANCARIOS = new Set(['estadoBancario', 'conciliacionId']);
+const soloBancario = (x: Cambio): boolean =>
+  x.tipo === 'actualizar' &&
+  x.tabla === 'transacciones' &&
+  Object.keys(x.campos).every((k) => SOLO_BANCARIOS.has(k));
+
 /** §5.0.3: la operación escribe un hecho con fecha en un período cerrado o lo cambia de período. */
 export function retroactiva(antes: Instantanea, despues: Instantanea, cambios: readonly Cambio[]) {
   const cerrado = (i: Instantanea, f: FechaLocal | undefined) =>
@@ -79,6 +86,7 @@ export function retroactiva(antes: Instantanea, despues: Instantanea, cambios: r
     f === undefined ? undefined : periodoDe(i.ciclo, f).inicio;
   return cambios.some((x) => {
     if (x.tipo === 'eliminarConciliacionesDeCuenta' || !CON_FECHA.has(x.tabla)) return false;
+    if (soloBancario(x)) return false;
     const id = x.tipo === 'insertar' ? claveDe(x.fila) : x.id;
     const [a, d] = [antes, despues].map((i) => fechaEn(i, x.tabla, id));
     return (

@@ -212,4 +212,14 @@ describe('PRU-DOM-CONC-106: el estado de cuenta decide el corte', () => {
     const falta = ver(con(base(1376.22 + 24.65), ...compras), e);
     expect(falta).toMatchObject({ soloEnEstado: [0, 2], yaEnSaldo: [], diferenciaPrevia: c(0) });
   });
+
+  it('PRU-DOM-CONC-107 [CB-18, AV-01] terminar con compras de un período cerrado no pide confirmar: marcar como conciliada no cambia montos ni fechas', () => {
+    const h = con(base(0), gasto('A', 10, '2026-11-21'), gasto('B', 20, '2026-12-20'));
+    const r = correr(h, terminar('K1', h, DIC));
+    expect(r.ok && r.avisos.filter((a) => a.requiereConfirmacion)).toEqual([]);
+    expect(r.ok && r.impacto.deltaLpa).toBe(c(0));
+    // Cambiar un monto de ese período sí lo pide
+    const g = correr(h, gasto('Z', 5, '2026-11-25'));
+    expect(g.ok && g.avisos.some((a) => a.codigo === 'AV-01' && a.requiereConfirmacion)).toBe(true);
+  });
 });
