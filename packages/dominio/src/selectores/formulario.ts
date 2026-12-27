@@ -39,7 +39,7 @@ import {
   proximasOcurrencias,
   type ReferenciasDeProgramadas,
 } from './programadas';
-import { candidatasDeConciliacion } from './conciliacion';
+import { candidatasDeConciliacion, diferenciaDe } from './conciliacion';
 import { comerciosRecientes } from './sugerencia';
 
 export type ParametrosFormulario =
@@ -889,10 +889,7 @@ function ultimaConciliacion(i: Instantanea, cuentaId: Uuid) {
         fechaEstado: u.fechaEstado,
         saldoEstado: u.saldoEstado,
         modo: u.modo,
-        diferenciaActual: Centavos.restar(
-          u.saldoEstado,
-          saldoAl(i.hechos, cuentaId, u.fechaEstado),
-        ),
+        diferenciaActual: diferenciaDe(i.hechos, u),
       };
 }
 

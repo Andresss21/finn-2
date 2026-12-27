@@ -5,7 +5,12 @@
 import { saldoAl } from '../calculo/saldos';
 import { coincidenciasDeConciliacion } from '../criterios/conciliacion';
 import type * as H from '../hechos';
-import { candidatasDelEstado, partidaDe } from '../selectores/conciliacion';
+import {
+  candidatasDelEstado,
+  COMERCIO_AJUSTE,
+  partidaDe,
+  saldoAlCorte,
+} from '../selectores/conciliacion';
 import { Centavos } from '../valores/centavos';
 import type { Efecto } from './aplicar';
 import { buscar } from './op-07';
@@ -22,7 +27,7 @@ export const ajuste = (tipo: H.TipoCuenta, d: Centavos) =>
       ? { operacion: 'OP-27', modalidad: 'entrada' }
       : { operacion: 'OP-21' };
 
-/** F3 la conciliación con d = saldo según el estado − saldo(cuenta, fecha del estado); F4 las marcadas. */
+/** F3 la conciliación con d = saldo según el estado − saldo de Finn (con CSV, al corte); F4 las marcadas. */
 export function registrar(
   antes: H.Instantanea,
   k: H.Cuenta,
@@ -30,7 +35,11 @@ export function registrar(
   r: Registro,
   marcadas: readonly H.Uuid[],
 ): Efecto {
-  const diferencia = Centavos.restar(r.saldoEstado, saldoAl(antes.hechos, k.id, r.fechaEstado));
+  const saldo =
+    r.modo === 'estado_cuenta'
+      ? saldoAlCorte(antes.hechos, k.id, r.fechaEstado, new Set(marcadas))
+      : saldoAl(antes.hechos, k.id, r.fechaEstado);
+  const diferencia = Centavos.restar(r.saldoEstado, saldo);
   const fila: H.Conciliacion = {
     ...{ id: x.id, cuentaId: k.id, ...r, terminadaEn: x.instante },
     ...{ diferenciaAceptada: diferencia, revision: null },
@@ -44,7 +53,7 @@ export function registrar(
   const monto = Centavos.max(diferencia, Centavos.negar(diferencia));
   const datos = {
     ...{ conciliacionId: x.id, cuentaId: k.id, fechaEstado: r.fechaEstado, diferencia },
-    ...{ ...ajuste(k.tipo, diferencia), monto, comercio: 'Ajuste de conciliación' },
+    ...{ ...ajuste(k.tipo, diferencia), monto, comercio: COMERCIO_AJUSTE },
   };
   return {
     cambios,

@@ -22,12 +22,18 @@ export async function LectorConciliar({ cuentaId }: { readonly cuentaId: string 
   const categorias = (dto.catalogos.categorias?.grupos ?? []).flatMap((g) =>
     g.categorias.map((x) => ({ id: x.categoria.id, nombre: x.categoria.nombre })),
   );
+  const origenes = (dto.catalogos.cuentas?.efectivo ?? []).map((x) => ({
+    id: x.cuenta.id,
+    nombre: x.cuenta.nombre,
+  }));
   return (
     <FormularioConciliar
       iniciar={iniciarConciliacion}
       terminar={terminarConciliacion}
       agregar={agregarDesdeEstado}
       categorias={categorias}
+      origenes={origenes}
+      origenPropuesto={dto.contexto.origenPropuestoPago?.id ?? ''}
       tiposAlta={dto.contexto.tiposAlta}
       cuentaId={cuentaId}
       cuenta={dto.contexto.cuenta.cuenta.nombre}

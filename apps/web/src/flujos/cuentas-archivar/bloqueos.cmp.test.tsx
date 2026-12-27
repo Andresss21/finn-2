@@ -102,6 +102,8 @@ describe('PRU-CMP-CTA-732 subir el estado de cuenta', () => {
         cuentaId="c3"
         cuenta="Corriente"
         categorias={[]}
+        origenes={[]}
+        origenPropuesto=""
         tiposAlta={{ cargo: [], abono: [] }}
       />,
     );

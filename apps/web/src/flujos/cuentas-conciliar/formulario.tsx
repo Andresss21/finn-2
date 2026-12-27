@@ -1,7 +1,8 @@
 'use client';
 // `/cuentas/[cuentaId]/conciliar` (FT-43, OP-45 y OP-47; 06 FT-43; 05 §2.7, §4.11): subir el CSV, ver la clasificación que dice el
-// servidor, marcar las coincidencias y terminar. La carga firmada vive solo en el estado del componente; el borrador guarda la
-// huella SHA-256 del archivo y las marcas, y las restaura si se vuelve a subir el mismo archivo (CA-43.7). No calcula montos (PF-3).
+// servidor, marcar las coincidencias y terminar. La carga firmada vive solo en el estado del componente; el borrador (en el
+// `sessionStorage` de la pestaña, se borra al terminar y al salir) guarda el archivo, su huella SHA-256 y lo que se desmarcó: al
+// volver de editar una transacción, o después de agregar un movimiento, el archivo se clasifica otra vez solo. No calcula montos (PF-3).
 // «Agregar» desde el estado (OP-46) lo arma `agregar.tsx`.
 // [C-45] Las coincidencias son casillas en fila dentro de un `GrupoCampos` (CAMPOS-V3 §8); «Revisar» sin archivo se ve apagado,
 // sigue tocable y lleva el foco a «Elegir archivo» (§5 y §11). Los enlaces van sin subrayado (C-33).
@@ -36,6 +37,9 @@ export interface PropsFormularioConciliar {
   readonly cuentaId: string;
   readonly cuenta: string;
   readonly categorias: readonly { readonly id: string; readonly nombre: string }[];
+  /** Las cuentas de efectivo para registrar el pago de una tarjeta, y la que propone el servidor. */
+  readonly origenes: readonly { readonly id: string; readonly nombre: string }[];
+  readonly origenPropuesto: string;
   /** Los tipos de alta que admite un movimiento de esta cuenta según su signo (04 §6.14.4, CP-16). */
   readonly tiposAlta: { readonly cargo: readonly string[]; readonly abono: readonly string[] };
 }
@@ -47,10 +51,16 @@ interface Ajuste {
   readonly comercio: string;
 }
 interface Borrador {
-  readonly version: 1;
+  readonly version: 2;
   readonly huella: string;
-  readonly marcadas: readonly string[];
+  /** Lo desmarcado, no lo marcado: una coincidencia nueva (recién agregada o corregida) nace marcada. */
+  readonly desmarcadas: readonly string[];
+  /** El CSV en base64, para retomar; no está si pasa de MAXIMO_GUARDADO o después de «Elegir otro archivo». */
+  readonly archivo?: { readonly nombre: string; readonly base64: string };
 }
+
+/** Un estado de cuenta pesa unos KB; uno enorme no se guarda y se vuelve a subir. */
+const MAXIMO_GUARDADO = 512 * 1024;
 
 const REINTENTABLES = ['OCUPADO', 'INCIERTO', 'INTERNO'];
 /** La ruta del flujo que crea el ajuste de AV-21 (FD-06) según la operación que propone el servidor. */
@@ -70,12 +80,20 @@ async function huellaDe(bytes: Uint8Array): Promise<string> {
   }
 }
 
+const aBase64 = (bytes: Uint8Array): string => {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+};
+const deBase64 = (texto: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(atob(texto), (x) => x.charCodeAt(0));
+
 function leerBorrador(clave: string): Borrador | null {
   const texto = almacen.leer(clave);
   if (texto === null) return null;
   try {
     const b = JSON.parse(texto) as Partial<Borrador> | null;
-    return b?.version === 1 && typeof b.huella === 'string' && Array.isArray(b.marcadas)
+    return b?.version === 2 && typeof b.huella === 'string' && Array.isArray(b.desmarcadas)
       ? (b as Borrador)
       : null;
   } catch {
@@ -122,6 +140,8 @@ export function FormularioConciliar({
   cuentaId,
   cuenta,
   categorias,
+  origenes,
+  origenPropuesto,
   tiposAlta,
 }: PropsFormularioConciliar) {
   const rutaPadre = `/cuentas/${cuentaId}`;
@@ -135,49 +155,110 @@ export function FormularioConciliar({
   const [ajuste, setAjuste] = useState<Ajuste>();
   const huella = useRef('');
   const idConciliacion = useRef(crypto.randomUUID());
-  const leida =
-    subida.estado === 'listo' ? (subida.exito?.valor as SalidaOp45 | undefined) : undefined;
+  const [leida, setLeida] = useState<SalidaOp45>();
+  const [conAgregar, setConAgregar] = useState<ReadonlySet<number>>(new Set());
+  const contenido = useRef<{ nombre: string; bytes: Uint8Array<ArrayBuffer> }>(undefined);
 
-  // Al llegar la clasificación: las marcas del borrador si es el mismo archivo; si no, todas las coincidencias (CA-43.7).
-  const nuevaLectura = useRef<SalidaOp45 | undefined>(undefined);
-  useEffect(() => {
-    if (leida === undefined || nuevaLectura.current === leida) return;
-    nuevaLectura.current = leida;
-    const ids = leida.clasificacion.coincidencias.map((c) => c.transaccionId);
-    const b = leerBorrador(claveBorrador);
-    const mismo = b !== null && huella.current !== '' && b.huella === huella.current;
-    if (!mismo) almacen.borrar(claveBorrador);
-    setMarcadas(new Set(mismo ? ids.filter((id) => b.marcadas.includes(id)) : ids));
-  }, [leida, claveBorrador]);
-
-  // Cada cambio de marcas queda en el borrador con la huella del archivo (nunca la carga firmada).
-  const guardarMarcas = useCallback(
-    (m: ReadonlySet<string>) => {
-      setMarcadas(m);
+  const guardarBorrador = useCallback(
+    (desmarcadas: readonly string[]) => {
       if (huella.current === '') return;
-      const b: Borrador = { version: 1, huella: huella.current, marcadas: [...m] };
+      const x = contenido.current;
+      const b: Borrador = {
+        version: 2,
+        huella: huella.current,
+        desmarcadas,
+        ...(x === undefined || x.bytes.length > MAXIMO_GUARDADO
+          ? {}
+          : { archivo: { nombre: x.nombre, base64: aBase64(x.bytes) } }),
+      };
       almacen.escribir(claveBorrador, JSON.stringify(b));
     },
     [claveBorrador],
   );
+
+  // Al llegar una clasificación (la primera o la que sigue a un cambio): todas las coincidencias marcadas, menos las que el
+  // borrador del mismo archivo tiene desmarcadas (CA-43.7). Mientras llega la siguiente, la anterior queda a la vista.
+  const respuesta =
+    subida.estado === 'listo' ? (subida.exito?.valor as SalidaOp45 | undefined) : undefined;
+  const nuevaLectura = useRef<SalidaOp45 | undefined>(undefined);
+  useEffect(() => {
+    if (respuesta === undefined || nuevaLectura.current === respuesta) return;
+    nuevaLectura.current = respuesta;
+    const ids = respuesta.clasificacion.coincidencias.map((c) => c.transaccionId);
+    const b = leerBorrador(claveBorrador);
+    const mismo = b !== null && huella.current !== '' && b.huella === huella.current;
+    const fuera = mismo ? b.desmarcadas : [];
+    guardarBorrador(fuera);
+    setMarcadas(new Set(ids.filter((id) => !fuera.includes(id))));
+    setLeida(respuesta);
+  }, [respuesta, claveBorrador, guardarBorrador]);
+
   const alternar = (id: string) => {
     const m = new Set(marcadas);
     if (!m.delete(id)) m.add(id);
-    guardarMarcas(m);
+    setMarcadas(m);
+    guardarBorrador(
+      (leida?.clasificacion.coincidencias ?? [])
+        .map((c) => c.transaccionId as string)
+        .filter((x) => !m.has(x)),
+    );
   };
+
+  const { enviar: enviarArchivo } = subida;
+  const clasificar = useCallback(
+    async (nombre: string, bytes: Uint8Array<ArrayBuffer>) => {
+      contenido.current = { nombre, bytes };
+      huella.current = await huellaDe(bytes);
+      await enviarArchivo({ cuentaId, archivo: bytes });
+    },
+    [enviarArchivo, cuentaId],
+  );
+  // Dos altas seguidas: la segunda llega con una clasificación en vuelo, así que se repite al terminar esa.
+  const enCurso = useRef(false);
+  const otraVez = useRef(false);
+  const reclasificar = useCallback(async () => {
+    otraVez.current = true;
+    if (enCurso.current) return;
+    enCurso.current = true;
+    while (otraVez.current && contenido.current !== undefined) {
+      otraVez.current = false;
+      await clasificar(contenido.current.nombre, contenido.current.bytes);
+    }
+    enCurso.current = false;
+  }, [clasificar]);
+
+  const alAgregar = useCallback(() => void reclasificar(), [reclasificar]);
+
+  // Al volver a la pantalla (de editar o eliminar una transacción), la conciliación sigue donde estaba.
+  const retomada = useRef(false);
+  useEffect(() => {
+    if (retomada.current) return;
+    retomada.current = true;
+    const guardado = leerBorrador(claveBorrador)?.archivo;
+    if (guardado === undefined) return;
+    try {
+      const bytes = deBase64(guardado.base64);
+      setArchivo(new File([bytes], guardado.nombre));
+      void clasificar(guardado.nombre, bytes);
+    } catch {
+      almacen.borrar(claveBorrador);
+    }
+  }, [claveBorrador, clasificar]);
 
   const revisar = async () => {
     if (archivo === null) {
       zonaArchivo.current?.querySelector('button')?.focus();
       return;
     }
-    const bytes = new Uint8Array(await archivo.arrayBuffer());
-    huella.current = await huellaDe(bytes);
-    await subida.enviar({ cuentaId, archivo: bytes });
+    await clasificar(archivo.name, new Uint8Array(await archivo.arrayBuffer()));
   };
 
   const elegirOtro = () => {
+    // Sin el archivo, para no retomarlo; la huella y las marcas quedan por si se sube el mismo (CA-43.7)
+    contenido.current = undefined;
+    guardarBorrador(leerBorrador(claveBorrador)?.desmarcadas ?? []);
     setArchivo(null);
+    setLeida(undefined);
     subida.volverAEditar();
     fin.volverAEditar();
   };
@@ -224,6 +305,8 @@ export function FormularioConciliar({
   }, [fin.estado, claveBorrador]);
 
   const soloEnFinn = leida?.clasificacion.soloEnFinn ?? [];
+  // Terminada, no hay conciliación que retomar: se vuelve a la cuenta
+  const volver = encodeURIComponent(fin.estado === 'listo' ? rutaPadre : `${rutaPadre}/conciliar`);
   const listaSoloEnFinn = (
     <ul className="flex flex-col gap-1">
       {soloEnFinn.map((x) => (
@@ -234,17 +317,48 @@ export function FormularioConciliar({
             monto={x.monto}
             nota={`${t.soloEnFinnEtiqueta} · ${t.estadoBancario[x.estadoBancario]}`}
           >
-            <EnlaceFinn
-              href={`/actividad/${x.transaccionId}/editar`}
-              className="inline-flex min-h-11 items-center font-bold text-enlace"
-            >
-              {t.editar}
-            </EnlaceFinn>
+            {(['editar', 'eliminar'] as const).map((accion) => (
+              <EnlaceFinn
+                key={accion}
+                href={`/actividad/${x.transaccionId}/${accion}?volver=${volver}`}
+                className="inline-flex min-h-11 items-center font-bold text-enlace"
+              >
+                {t[accion]}
+              </EnlaceFinn>
+            ))}
           </Fila>
         </li>
       ))}
     </ul>
   );
+
+  /** Una lista que solo informa: no pide nada y no cuenta como pendiente. */
+  const informativa = (
+    clave: string,
+    titulo: string,
+    nota: string | undefined,
+    filas: readonly {
+      readonly transaccionId: string;
+      readonly comercio: string | null;
+      readonly fecha: string;
+      readonly monto: Centavos;
+    }[],
+  ) =>
+    filas.length === 0 ? null : (
+      <section className="flex flex-col gap-2" data-informativa={clave}>
+        <h2 className="text-titulo-seccion">{titulo}</h2>
+        {nota === undefined ? null : (
+          <p className="text-cuerpo-pequeno text-texto-secundario">{nota}</p>
+        )}
+        <ul className="flex flex-col gap-1">
+          {filas.map((x) => (
+            <li key={x.transaccionId} className={CAJA}>
+              <Fila comercio={x.comercio ?? dominio.sinComercio} fecha={x.fecha} monto={x.monto} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
 
   if (fin.estado === 'listo' && leida !== undefined) {
     const ruta = ajuste === undefined ? undefined : RUTA_AJUSTE[ajuste.operacion];
@@ -311,7 +425,50 @@ export function FormularioConciliar({
   if (leida !== undefined) {
     const c = leida.clasificacion;
     const fecha = formatearFecha(leida.fechaEstado);
-    const fallo = fin.estado === 'error' ? fin.error : undefined;
+    const fallo =
+      fin.estado === 'error' ? fin.error : subida.estado === 'error' ? subida.error : undefined;
+    const reintentar = fin.estado === 'error' ? fin.reintentar : subida.reintentar;
+    const actualizando = subida.estado === 'enviando';
+    const porAgregar = c.soloEnEstado.filter((i) => !c.yaEnSaldo.includes(i));
+    const filaDelEstado = (i: number) => {
+      const m = leida.movimientos.find((x) => x.indice === i);
+      if (m === undefined) return null;
+      const tipo = ALTAS_SOPORTADAS.find((a: TipoAlta) =>
+        (m.monto < 0 ? tiposAlta.cargo : tiposAlta.abono).includes(a),
+      );
+      const enSaldo = c.yaEnSaldo.includes(i);
+      return (
+        <li
+          key={i}
+          {...(enSaldo ? { 'data-ya-en-saldo': i } : { 'data-solo-en-estado': i })}
+          className={CAJA_AGREGAR}
+        >
+          <Fila comercio={m.descripcion} fecha={m.fecha} monto={m.monto} />
+          {tipo === undefined ? null : enSaldo && !conAgregar.has(i) ? (
+            <Boton
+              variante="secundaria"
+              onClick={() => {
+                setConAgregar(new Set([...conAgregar, i]));
+              }}
+            >
+              {t.agregarIgual}
+            </Boton>
+          ) : (
+            <Agregar
+              agregar={agregar}
+              cuentaId={cuentaId}
+              carga={leida.carga}
+              movimiento={m}
+              tipo={tipo}
+              categorias={categorias}
+              origenes={origenes}
+              origenPropuesto={origenPropuesto}
+              alAgregar={alAgregar}
+            />
+          )}
+        </li>
+      );
+    };
     return (
       <PaginaFlujoDeRuta
         titulo={t.titulo}
@@ -319,34 +476,11 @@ export function FormularioConciliar({
         // [CH-263] Desde 1280 px, lo que no coincide y «Terminar» van en la columna derecha.
         lateral={
           <>
-            {c.soloEnEstado.length === 0 ? null : (
+            {porAgregar.length === 0 ? null : (
               <section className="flex flex-col gap-2">
-                <h2 className="text-titulo-seccion">{t.soloEnEstado(c.soloEnEstado.length)}</h2>
+                <h2 className="text-titulo-seccion">{t.soloEnEstado(porAgregar.length)}</h2>
                 <p className="text-cuerpo-pequeno text-texto-secundario">{t.soloEnEstadoNota}</p>
-                <ul className="flex flex-col gap-1">
-                  {c.soloEnEstado.map((i) => {
-                    const m = leida.movimientos.find((x) => x.indice === i);
-                    if (m === undefined) return null;
-                    const tipo = ALTAS_SOPORTADAS.find((a: TipoAlta) =>
-                      (m.monto < 0 ? tiposAlta.cargo : tiposAlta.abono).includes(a),
-                    );
-                    return (
-                      <li key={i} data-solo-en-estado={i} className={CAJA_AGREGAR}>
-                        <Fila comercio={m.descripcion} fecha={m.fecha} monto={m.monto} />
-                        {tipo === undefined ? null : (
-                          <Agregar
-                            agregar={agregar}
-                            cuentaId={cuentaId}
-                            carga={leida.carga}
-                            movimiento={m}
-                            tipo={tipo}
-                            categorias={categorias}
-                          />
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <ul className="flex flex-col gap-1">{porAgregar.map(filaDelEstado)}</ul>
               </section>
             )}
             {soloEnFinn.length === 0 ? null : (
@@ -354,6 +488,31 @@ export function FormularioConciliar({
                 <h2 className="text-titulo-seccion">{t.soloEnFinn(soloEnFinn.length)}</h2>
                 {listaSoloEnFinn}
               </section>
+            )}
+            {c.yaEnSaldo.length === 0 ? null : (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-titulo-seccion">{t.yaEnSaldo(c.yaEnSaldo.length)}</h2>
+                <p className="text-cuerpo-pequeno text-texto-secundario">{t.yaEnSaldoNota}</p>
+                <ul className="flex flex-col gap-1">{c.yaEnSaldo.map(filaDelEstado)}</ul>
+              </section>
+            )}
+            {informativa(
+              'registrados',
+              t.yaRegistrados(c.yaRegistrados.length),
+              undefined,
+              c.yaRegistrados,
+            )}
+            {informativa(
+              'siguiente',
+              t.siguienteCorte(c.siguienteCorte.length),
+              t.siguienteCorteNota,
+              c.siguienteCorte,
+            )}
+            {informativa(
+              'anterior',
+              t.corteAnterior(c.corteAnterior.length),
+              t.corteAnteriorNota,
+              c.corteAnterior,
             )}
             <p className="text-cuerpo-pequeno text-texto-secundario">{t.nota}</p>
             {fallo === undefined ? null : (
@@ -363,7 +522,7 @@ export function FormularioConciliar({
                 {...(REINTENTABLES.includes(fallo.categoria)
                   ? {
                       accion: (
-                        <Boton variante="secundaria" onClick={() => void fin.reintentar()}>
+                        <Boton variante="secundaria" onClick={() => void reintentar()}>
                           {formularios.intentarDeNuevo}
                         </Boton>
                       ),
@@ -380,7 +539,7 @@ export function FormularioConciliar({
               <Boton
                 enviando={fin.estado === 'enviando'}
                 textoEnviando={t.terminando}
-                deshabilitado={!fin.enLinea}
+                deshabilitado={!fin.enLinea || actualizando}
                 onClick={() => void terminarConciliacion()}
               >
                 {t.terminar}
@@ -412,6 +571,17 @@ export function FormularioConciliar({
             <p data-diferencia className="font-bold">
               {t.diferencia(conSigno(c.diferencia))}
             </p>
+            {actualizando ? (
+              <p role="status" className="text-cuerpo-pequeno text-texto-secundario">
+                {t.actualizando}
+              </p>
+            ) : c.diferencia === 0 ? (
+              <AvisoEnLinea estado="positivo">{t.cuadra}</AvisoEnLinea>
+            ) : c.diferenciaPrevia === 0 ? null : (
+              <p data-diferencia-previa className="text-cuerpo-pequeno text-texto-secundario">
+                {t.diferenciaPrevia(conSigno(c.diferenciaPrevia))}
+              </p>
+            )}
           </div>
           <section className="flex flex-col gap-2">
             <h2 className="text-titulo-seccion">{t.coinciden(c.coincidencias.length)}</h2>

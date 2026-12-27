@@ -2,7 +2,7 @@
 // muestran como datos de solo lectura: no hay campos de entrada para ellos.
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../app/globals.css';
 import { FormularioConciliar } from './formulario';
 
@@ -18,6 +18,9 @@ vi.mock('next/link', async () => {
 });
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+beforeEach(() => {
+  window.sessionStorage.clear();
+});
 const montados: { raiz: Root; nodo: HTMLElement }[] = [];
 afterEach(() => {
   for (const { raiz, nodo } of montados.splice(0)) {
@@ -42,8 +45,13 @@ describe('PRU-CMP-CTA-796 fecha de corte y saldo final del estado', () => {
             saldoFinn: 120000,
             diferencia: 3456,
             coincidencias: [],
+            diferenciaPrevia: 3456,
+            yaRegistrados: [],
             soloEnEstado: [],
+            yaEnSaldo: [],
             soloEnFinn: [],
+            siguienteCorte: [],
+            corteAnterior: [],
           },
         },
         yaAplicada: false as const,
@@ -63,6 +71,8 @@ describe('PRU-CMP-CTA-796 fecha de corte y saldo final del estado', () => {
           cuentaId="c1"
           cuenta="Cuenta corriente"
           categorias={[]}
+          origenes={[]}
+          origenPropuesto=""
           tiposAlta={{ cargo: [], abono: [] }}
         />,
       );

@@ -479,6 +479,8 @@ describe('PRU-CMP-CTA pantallas de Cuentas con los campos v3', () => {
         cuentaId="c1"
         cuenta="Cuenta corriente"
         categorias={[]}
+        origenes={[]}
+        origenPropuesto=""
         tiposAlta={{ cargo: [], abono: [] }}
       />,
     );

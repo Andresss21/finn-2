@@ -52,6 +52,7 @@ export async function LectorActividadEliminar({
       transaccionId={transaccionId}
       nombre={dto.transaccion.comercio ?? dominio.sinComercio}
       detalle={`/actividad/${transaccionId}${volverA === undefined ? '' : `?volver=${encodeURIComponent(volverA)}`}`}
+      {...(volverA?.endsWith('/conciliar') === true ? { origen: volverA } : {})}
       eventos={eventos}
       {...(r.puedeEliminar
         ? {}
